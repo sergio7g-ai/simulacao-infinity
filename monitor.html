@@ -68,9 +68,9 @@
     </div>
   </div>
   <nav class="sk right" aria-label="Teclas do lado direito">
-    <button id="kCode">Code</button>
+    <button id="kSil" class="ksil" aria-pressed="false" aria-label="Silenciar alarmes 2 minutos" title="Silenciar alarmes (2 min)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5 5 0 0 0-5 5v4.5L5 16v1h14v-1l-2-3.5V8a5 5 0 0 0-5-5z" fill="currentColor"/><path d="M10 19a2 2 0 0 0 4 0z" fill="currentColor"/><path d="M4 3l16 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span id="silT"></span></button>
     <button id="kDis">Discharge</button>
-    <button id="kAlarms" aria-pressed="false">Alarms</button>
+    <button id="kAlarms">Alarms</button>
     <button id="kRec">Record</button>
   </nav>
 </div>
@@ -227,8 +227,11 @@
     if (e.target.id === 'mCfg') { const o = opener; closeSheet(); cfgForm(o); }
   });
 
-  $('kMenu').onclick = e => openSheet('Menu · estado do doente',
-    '<div class="grid"><button class="scen" id="mPat" style="justify-content:center;font-weight:700">Dados do doente (nome e ID)</button><button class="scen" id="mCfg" style="justify-content:center;font-weight:700">Configuração de rede (serviço)</button></div><div class="grid" style="margin-top:8px">' + Object.entries(S.SCEN).map(([k, s]) =>
+  $('kMenu').onclick = e => openSheet('Menu',
+    '<div class="grid"><button class="scen" id="mPat" style="justify-content:center;font-weight:700">Dados do doente (nome e ID)</button><button class="scen" id="mCfg" style="justify-content:center;font-weight:700">Configuração de rede (serviço)</button></div>', e.currentTarget);
+
+  $('kAlarms').onclick = e => openSheet('Alarms · estado do doente',
+    '<div class="grid">' + Object.entries(S.SCEN).map(([k, s]) =>
       `<button class="scen" data-k="${k}" aria-pressed="${P.scen === k}"><div><div>${s.label}</div><span>${s.sub}</span></div><i class="dot" style="background:${s.alarm ? PRIO_COLOR[s.alarm.p] : 'var(--ecg)'}"></i></button>`).join('') + '</div>', e.currentTarget);
 
   $('kReview').onclick = e => openSheet('Review · alarmes e eventos',
@@ -241,13 +244,12 @@
     setRows(); toast(view === 1 ? 'View 1: ECG, SpO₂, ART e CO₂' : 'View 2: ECG, SpO₂ e ART maiores');
   };
 
-  $('kAlarms').onclick = () => {
+  $('kSil').onclick = () => {
     pausedUntil = pausedUntil > Date.now() ? 0 : Date.now() + 120000;
     toast(pausedUntil ? 'Som dos alarmes em pausa durante 2 minutos' : 'Som dos alarmes retomado');
     tick();
   };
 
-  $('kCode').onclick = () => { code = Date.now(); logEv('low', 'Evento Code marcado'); toast('Evento Code marcado às ' + S.clock(new Date())); tick(); };
   $('kRec').onclick = () => { logEv('low', 'Registo de curvas pedido'); toast('Registo de 20 s enviado (simulado)'); };
 
   $('kDis').onclick = e => {
@@ -305,7 +307,8 @@
     $('vRR').textContent = off ? '---' : S.fmt(s.rr);
     const left = s.paused;
     $('silIc').hidden = !left;
-    $('kAlarms').setAttribute('aria-pressed', String(left > 0));
+    $('kSil').setAttribute('aria-pressed', String(left > 0));
+    $('silT').textContent = left ? mmss(left) : '';
     const msg = $('msg');
     ['pHR', 'pSP'].forEach(id => $(id).classList.remove('on', 'high', 'med', 'low', 'blink'));
     if (s.alarm && !off) {
