@@ -27,6 +27,7 @@
     <button id="kM" aria-haspopup="dialog" title="Tecla M">Ligar monitores (M)</button>
     <button id="kP" aria-haspopup="dialog" title="Tecla P">Patient Watch (P)</button>
     <button id="kA" title="Tecla A">Central de alarmes (A)</button>
+    <button id="kS" aria-haspopup="dialog" title="Tecla S">Configuração de sistema (S)</button>
     <button id="snd" aria-pressed="false">Som da central</button>
     <button id="sil" aria-pressed="false">Silenciar 2 min</button>
     <button id="clear" hidden>Remover sem ligação</button>
@@ -60,6 +61,23 @@
     <button id="pClose">Fechar (P ou Esc)</button>
   </div>
   <a class="qr pbig" id="pLink" href="mpw.html" target="_blank" rel="noopener"><div class="box" id="pBox"></div><b>Mobile Patient Watch</b></a>
+</div>
+
+<div class="qrov" id="sov" hidden role="dialog" aria-modal="true" aria-labelledby="sT">
+  <div class="qrhead">
+    <h2 id="sT">Configuração de sistema</h2>
+    <p>Valores corretos da rede da UCI 1. Usa-os para comparar com a configuração de cada monitor.</p>
+    <button id="sClose">Fechar (S ou Esc)</button>
+  </div>
+  <dl class="syscfg">
+    <dt>Unidade de cuidados</dt><dd>UCI 1</dd>
+    <dt>IP da central</dt><dd>10.20.1.10</dd>
+    <dt>Servidor de hora (NTP)</dt><dd>10.20.0.1</dd>
+    <dt>Máscara de sub-rede</dt><dd>255.255.255.0</dd>
+    <dt>Gateway predefinido</dt><dd>10.20.1.1</dd>
+    <dt>IP dos monitores</dt><dd>10.20.1.101 a 10.20.1.112 (cama 1 a 12)</dd>
+    <dt>Infinity Gateway</dt><dd>10.20.0.10</dd>
+  </dl>
 </div>
 
 <iframe class="acframe" id="acf" title="Central de alarmes" hidden></iframe>
@@ -221,6 +239,9 @@
   window.addEventListener('message', e => { if (e.origin === location.origin && e.data === 'sim:closeAC') toggleA(false); });
   $('kA').onclick = () => toggleA(true);
   $('kP').onclick = () => toggleP(true);
+  const toggleS = show => { $('sov').hidden = show === undefined ? !$('sov').hidden : !show; if (!$('sov').hidden) $('sClose').focus(); };
+  $('kS').onclick = () => toggleS(true);
+  $('sClose').onclick = () => toggleS(false);
   $('pClose').onclick = () => toggleP(false);
   $('kM').onclick = () => toggleQr(true);
   $('qrClose').onclick = () => toggleQr(false);
@@ -229,7 +250,8 @@
     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if (!$('pov').hidden) toggleP(false); toggleQr(); }
     else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); if (!$('acf').hidden) toggleA(false); toggleP(); }
     else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); toggleA(); }
-    else if (e.key === 'Escape') { if (!$('qrov').hidden) toggleQr(false); if (!$('pov').hidden) toggleP(false); }
+    else if (e.key === 's' || e.key === 'S') { e.preventDefault(); toggleS(); }
+    else if (e.key === 'Escape') { toggleS(false); if (!$('qrov').hidden) toggleQr(false); if (!$('pov').hidden) toggleP(false); }
   });
 
   function setNet(s) {
