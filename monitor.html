@@ -112,7 +112,8 @@
   const defCfg = b => ({ unit: 'UCI 1', ip: S.NET + (100 + b), ntp: NTP_OK, off: 0 });
   const saveCfg = () => store.set('sim-cfg-' + P.bed, JSON.stringify(cfg));
   const now2 = () => Date.now() + (cfg ? cfg.off : 0); // relógio do monitor
-  const supervised = () => Date.now() - lastSupAt < 7000 && Math.abs(now2() - supT) < 30000;
+  // Só conta o desvio da hora simulado (cfg.off): os relógios reais dos telemóveis e do portátil podem diferir uns segundos.
+  const supervised = () => Date.now() - lastSupAt < 12000 && Math.abs(cfg ? cfg.off : 0) < 30000;
   const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } } };
   function showPat() {
     $('pat').textContent = discharged ? '---' : (pname || 'Doente ' + pad(P.bed));
@@ -354,6 +355,7 @@
   S.on(m => {
     if (!P || !m || m.k !== 'sup' || !Array.isArray(m.beds) || !m.beds.includes(P.bed)) return;
     if (S.fault(3, P.bed) === 'mcast') return; // o switch não deixa chegar o tráfego da central
+    if (!String(cfg.ip).startsWith(S.NET)) return; // IP fora da sub-rede: a supervisão não chega
     lastSupAt = Date.now(); supT = m.t;
   });
   S.on(m => {
