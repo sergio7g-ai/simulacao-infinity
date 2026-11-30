@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Central de alarmes simulada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body class="acb">
+<section class="start" id="start">
+  <h1>Central de alarmes</h1>
+  <p>Começa desligada. Quando a ligares, só esta central toca. Os M540, os ACP, o Patient Watch e a Central mantêm os sinais visuais, mas ficam em silêncio. Ao desligá-la, ou se ela perder a ligação, o som volta a todos os aparelhos. É uma simulação para formação.</p>
+  <button class="go" id="go">Abrir central de alarmes</button>
+</section>
+
+<div class="ac" id="app" hidden>
+  <header class="ach">
+    <span class="t">Central de alarmes · UCI 1</span>
+    <button class="acback" id="back" hidden>‹ Central principal (A)</button>
+    <span class="clk" id="clock">--:--</span>
+    <button class="sw" id="sw" role="switch" aria-checked="false"><span class="knob"></span><span id="swT">Desligada</span></button>
+  </header>
+  <div class="acmain">
+    <section class="acgrid" id="grid" aria-label="Camas"></section>
+    <aside class="aclist">
+      <h2>Alarmes ativos</h2>
+      <ol id="list"></ol>
+      <p class="acnote" id="note"></p>
+    </aside>
+  </div>
+  <footer class="acf"><span>Central de alarmes (simulação)</span><span class="net" id="net"></span><span class="brand">Dräger</span></footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SIM;
+  S.ownsAlarmSound();
+  const STALE = 5000;
+  const RANK = { low: 1, med: 2, high: 3 };
+  const pad = n => String(n).padStart(2, '0');
+  const data = {}, since = {};
+  let on = false;
+
+  const cards = {};
+  for (let b = 1; b <= 12; b++) {
+    const c = document.createElement('article');
+    c.className = 'acc free';
+    c.innerHTML = `<div class="acct"><span class="n">${b}</span><b>Doente ${pad(b)}</b></div><div class="acam"></div><div class="acpar"></div>`;
+    $('grid').append(c); cards[b] = c;
+  }
+
+  function setNet(s) {
+    const el = $('net'); el.className = 'net ' + s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+  }
+
+  function stateOf(b) {
+    const d = data[b];
+    if (!d) return null;
+    if (Date.now() - d.t >= STALE) return { alarm: { p: 'low', t: 'Sem comunicação' } };
+    if (d.discharged) return { off: 'Sem doente' };
+    if (d.standby) return { off: 'Standby' };
+    return { alarm: d.alarm, paused: d.paused };
+  }
+
+  function render() {
+    $('clock').textContent = S.clock(new Date());
+    const act = [];
+    let top = null;
+    for (let b = 1; b <= 12; b++) {
+      const c = cards[b], d = data[b], st = stateOf(b);
+      if (!st) { c.className = 'acc free'; continue; }
+      const a = st.alarm;
+      c.className = 'acc' + (a ? ' ' + a.p : st.off ? ' idle' : ' ok') + (a && a.p === 'high' && !st.paused ? ' blink' : '');
+      c.querySelector('b').textContent = S.patName(d);
+      c.querySelector('.acam').textContent = a ? a.t + (st.paused ? ' · pausa' : '') : (st.off || 'Sem alarmes');
+      const live = !st.off && Date.now() - d.t < STALE;
+      c.querySelector('.acpar').innerHTML = live
+        ? `<span>HR <b>${S.fmt(d.hr)}</b></span><span>SpO₂ <b>${S.fmt(d.spo2)}</b></span><span>NIBP <b>${d.sys}/${d.dia}</b></span><span>RR <b>${S.fmt(d.rr)}</b></span>`
+        : '';
+      if (a) {
+        const key = b + a.t;
+        if (!since[key]) since[key] = new Date();
+        act.push({ b, a, at: since[key], paused: st.paused });
+        if (!st.paused && (!top || RANK[a.p] > RANK[top])) top = a.p;
+      }
+    }
+    Object.keys(since).forEach(k => { if (!act.some(x => x.b + x.a.t === k)) delete since[k]; });
+    act.sort((x, y) => RANK[y.a.p] - RANK[x.a.p] || x.at - y.at);
+    const ol = $('list'); ol.innerHTML = '';
+    if (!act.length) ol.innerHTML = '<li class="none">Sem alarmes ativos.</li>';
+    act.forEach(x => {
+      const li = document.createElement('li'); li.className = x.a.p;
+      const t1 = document.createElement('span'); t1.textContent = 'Cama ' + x.b;
+      const t2 = document.createElement('b'); t2.textContent = x.a.t;
+      const t3 = document.createElement('span'); t3.textContent = S.clock(x.at) + (x.paused ? ' · pausa' : '');
+      li.append(t1, t2, t3); ol.append(li);
+    });
+    $('note').textContent = on
+      ? 'Ligada: só esta central toca. Os outros aparelhos mostram os alarmes sem som.'
+      : 'Desligada: cada aparelho toca os seus próprios alarmes.';
+    S.audio.setAlarm(on ? top : null);
+  }
+
+  function setOn(v) {
+    on = v;
+    $('sw').setAttribute('aria-checked', String(on));
+    $('swT').textContent = on ? 'Ligada' : 'Desligada';
+    document.body.classList.toggle('acon', on);
+    S.send({ k: 'ac', on });
+    render();
+  }
+  $('sw').onclick = () => { S.audio.unlock(); setOn(!on); };
+  document.addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey) { S.audio.unlock(); setOn(!on); } });
+
+  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12) data[m.bed] = m; });
+
+  const embed = new URLSearchParams(location.search).get('embed') === '1';
+  function boot() {
+    $('start').hidden = true; $('app').hidden = false;
+    S.connect(setNet);
+    setOn(false); // começa desligada
+    // Sinal de vida: enquanto chegar com on=true, os outros aparelhos ficam em silêncio.
+    setInterval(() => S.send({ k: 'ac', on }), 1000);
+    setInterval(render, 500);
+  }
+  $('go').onclick = () => { S.audio.unlock(); S.wake(); boot(); };
+  if (embed) {
+    document.body.classList.add('embed');
+    $('back').hidden = false;
+    $('back').onclick = () => parent.postMessage('sim:closeAC', location.origin);
+    document.addEventListener('keydown', e => { if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey) parent.postMessage('sim:closeAC', location.origin); });
+    boot();
+  }
+  window.addEventListener('pagehide', () => { if (on) S.send({ k: 'ac', on: false }); });
+}
+</script>
+</body>
+</html>

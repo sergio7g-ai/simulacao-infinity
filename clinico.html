@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Software clínico simulado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500;700&family=Roboto+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body class="clb">
+<section class="start" id="start">
+  <h1>Software clínico</h1>
+  <p>Recebe da Gateway uma mensagem HL7 por cama, minuto a minuto. Cada cama aparece na planta da unidade; ao tocar num cartão vês as tendências desse doente. Se a Gateway parar, as tendências ficam com buracos. É uma simulação para formação.</p>
+  <button class="go" id="go">Abrir software clínico</button>
+</section>
+
+<div class="cl" id="app" hidden>
+  <aside class="clside">
+    <div class="cltop">
+      <button type="button" id="bPac"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><circle cx="16.5" cy="9" r="2.8"/><path d="M2.5 19c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6zM15 19c0-1.9-.5-3.5-1.5-4.7 1-.5 2-.8 3-.8 3 0 5 2 5 5.5z"/></svg>Gestão Pacientes</button>
+      <button type="button" id="bSrc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Origem dos dados</button>
+    </div>
+    <h2>Doentes recebidos:</h2>
+    <label class="clsearch"><span class="sr">Procurar doente</span><input id="q" type="search" placeholder="Nome/número…" autocomplete="off"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke-width="2"/><path d="M15 15l5 5" stroke-width="2" stroke-linecap="round"/></svg></label>
+    <p class="clhint">Pesquise e selecione o doente para abrir as tendências.</p>
+    <div class="clseg" role="group" aria-label="Filtro">
+      <button type="button" data-f="all">Todos</button><button type="button" data-f="late">Sem dados</button><button type="button" data-f="today" aria-pressed="true">Dia actual</button>
+    </div>
+    <ul class="clwait" id="wait"></ul>
+    <p class="clempty" id="empty">Ainda não chegou nenhuma mensagem da Gateway. Ela envia uma vez por minuto (ou a cada 10 s no modo de demonstração).</p>
+  </aside>
+
+  <main class="clmainp">
+    <h1 class="cltitle" id="title">LOCAIS</h1>
+    <div class="cltabs" role="tablist" aria-label="Locais">
+      <button role="tab" aria-selected="true">UCI 1</button><button role="tab" aria-selected="false" disabled>UCI 2</button><button role="tab" aria-selected="false" disabled>Bloco</button><button role="tab" aria-selected="false" disabled>Recobro</button><button role="tab" aria-selected="false" disabled>Urgência</button>
+    </div>
+    <div class="cltool">
+      <button type="button" class="clbtn" id="back" hidden>‹ Locais</button>
+      <span class="clsrc" id="src">À espera da Gateway</span>
+      <button type="button" class="clicon" id="fs" aria-label="Ecrã inteiro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke-width="2"/></svg></button>
+    </div>
+    <div class="clwarn" id="warn" role="alert" hidden></div>
+
+    <section class="clmap" id="map" aria-label="Planta da UCI 1">
+      <div class="clrow" id="rowA"></div>
+      <div class="cldesk" aria-hidden="true"><span></span><i></i><i></i></div>
+      <div class="clrow" id="rowB"></div>
+    </section>
+
+    <section class="clview" id="view" hidden>
+      <div class="clpat">
+        <div><h2 id="pName"></h2><span id="pMeta"></span></div>
+        <span id="pLast"></span>
+      </div>
+      <div class="clrange" role="group" aria-label="Período das tendências">
+        <button type="button" data-w="900000">15 min</button><button type="button" data-w="3600000" aria-pressed="true">1 h</button><button type="button" data-w="14400000">4 h</button><button type="button" data-w="0">Tudo</button>
+      </div>
+      <div class="cltr">
+        <figure><figcaption><b class="c-hr">HR</b> bpm</figcaption><canvas id="cHr" role="img" aria-label="Tendência da frequência cardíaca"></canvas></figure>
+        <figure><figcaption><b class="c-sp">SpO₂</b> %</figcaption><canvas id="cSp" role="img" aria-label="Tendência da SpO2"></canvas></figure>
+        <figure><figcaption><b class="c-nibp">NIBP</b> mmHg</figcaption><canvas id="cNibp" role="img" aria-label="Tendência da pressão não invasiva"></canvas></figure>
+        <figure><figcaption><b class="c-rr">RR</b> 1/min</figcaption><canvas id="cRr" role="img" aria-label="Tendência da frequência respiratória"></canvas></figure>
+      </div>
+      <div class="clfsw">
+        <h3>Folha de registo (minuto a minuto)</h3>
+        <div class="clscroll" id="fsScroll"><table id="fsTab"></table></div>
+      </div>
+      <details class="clraw">
+        <summary>Ver a última mensagem HL7 desta cama</summary>
+        <pre id="raw"></pre>
+      </details>
+    </section>
+  </main>
+
+  <footer class="clbar">
+    <svg class="clapps" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+    <nav class="clnav" aria-label="Módulos"><span>Planeamento</span><span>Painel</span><span class="on">Monitorização</span><span>Enfermagem</span></nav>
+    <span class="net" id="net"></span>
+    <span class="clsvc">UCI ▾</span>
+    <span><b>Formação</b> Técnico Dräger</span>
+    <span id="date"></span>
+    <b id="clock">--:--</b>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SIM;
+  const pad = n => String(n).padStart(2, '0');
+  const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const hms = t => hm(t) + ':' + pad(new Date(t).getSeconds());
+  const KEEP = 240;
+  const STORE = 'sim-clinico';
+  let hist = {}, meta = {}, lastMsg = 0, iv = 60000, cur = 0, filt = 'today', range = 3600000;
+
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) { hist = s.hist || {}; meta = s.meta || {}; lastMsg = s.lastMsg || 0; iv = s.iv || iv; } } catch (e) { /* sem armazenamento */ }
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ hist, meta, lastMsg, iv })); } catch (e) { /* cheio ou bloqueado */ } };
+
+  function setNet(s) {
+    const el = $('net'); el.className = 'net ' + s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+  }
+
+  S.on(m => {
+    if (!m || m.k !== 'hl7' || !Array.isArray(m.beds)) return;
+    lastMsg = m.t; iv = m.iv || iv;
+    m.beds.forEach(x => {
+      if (!(x.bed >= 1 && x.bed <= 12)) return;
+      const h = hist[x.bed] = hist[x.bed] || [];
+      // Doente novo na mesma cama (nome ou ID diferente): começa um registo novo.
+      const old = meta[x.bed];
+      if (old && (old.name !== x.name || old.pid !== x.pid)) h.length = 0;
+      h.push({ t: m.t, hr: x.hr, spo2: x.spo2, rr: x.rr, sys: x.sys, dia: x.dia, map: x.map, as: x.as, ad: x.ad, co2: x.co2 });
+      if (h.length > KEEP) h.splice(0, h.length - KEEP);
+      meta[x.bed] = { name: x.name, pid: x.pid, last: m.t, raw: x.raw };
+    });
+    save(); render();
+  });
+
+  const has = b => hist[b] && hist[b].length;
+  const bedsList = () => Object.keys(hist).map(Number).filter(has).sort((a, b) => a - b);
+  const late = t => Date.now() - t > Math.max(2.5 * iv, 25000);
+  const nm = b => (meta[b] && meta[b].name) || 'Doente ' + pad(b);
+  const since = b => { const m = Math.max(0, Math.floor((Date.now() - hist[b][0].t) / 60000)); return Math.floor(m / 60) + 'h ' + pad(m % 60) + 'm'; };
+  const today = t => new Date(t).toDateString() === new Date().toDateString();
+
+  const ICO_BED = '<svg class="ib" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V7M3 14h18v4M7 11.5a1.8 1.8 0 1 0 0-.1M10 11h8a3 3 0 0 1 3 3"/></svg>';
+  const ICO_T = '<svg class="it" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.4 1.5"/></svg>';
+
+  /* ---------- Planta da unidade ---------- */
+  function card(b) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.dataset.bed = b;
+    if (!has(b)) {
+      el.className = 'clcard free'; el.disabled = true;
+      el.innerHTML = `<span class="loc">CAMA ${pad(b)}</span><span class="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5c0 7 3 10 9 10m-3-3 3 3-3 3" fill="none" stroke-width="1.6"/></svg></span>`;
+      el.setAttribute('aria-label', 'Cama ' + b + ' livre, sem dados');
+      return el;
+    }
+    const m = meta[b], old = late(m.last);
+    el.className = 'clcard' + (old ? ' late' : '') + (b === cur ? ' sel' : '');
+    el.innerHTML = `${ICO_BED}<span class="loc">UCI 1 / <b>CAMA ${pad(b)}</b></span>
+      <b class="nm"></b>
+      <span class="ln"><b>N</b> <span class="pid"></span></span>
+      <span class="ln">${ICO_T} ${since(b)}</span>
+      <span class="ln">↗ Última msg ${hm(m.last)}</span>
+      <span class="chips"><em class="${old ? 'bad' : 'okc'}">${old ? 'Sem dados' : 'HL7'}</em><em class="n">${hist[b].length}</em></span>`;
+    el.querySelector('.nm').textContent = nm(b);
+    el.querySelector('.pid').textContent = m.pid || 'sem ID';
+    el.onclick = () => openBed(b);
+    return el;
+  }
+  function renderMap() {
+    const a = $('rowA'), z = $('rowB');
+    a.innerHTML = ''; z.innerHTML = '';
+    for (let b = 1; b <= 12; b++) (b <= 6 ? a : z).append(card(b));
+  }
+
+  /* ---------- Lista à esquerda ---------- */
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const bs = bedsList().filter(b => {
+      const m = meta[b];
+      if (filt === 'late' && !late(m.last)) return false;
+      if (filt === 'today' && !today(m.last)) return false;
+      return !q || nm(b).toLowerCase().includes(q) || (m.pid || '').toLowerCase().includes(q) || String(b) === q;
+    });
+    $('empty').hidden = bedsList().length > 0;
+    const ul = $('wait'); ul.innerHTML = '';
+    bs.forEach(b => {
+      const m = meta[b], old = late(m.last);
+      const li = document.createElement('li');
+      const bt = document.createElement('button');
+      bt.type = 'button';
+      bt.className = (b === cur ? 'sel' : '') + (old ? ' late' : '');
+      bt.innerHTML = `${ICO_BED}<span class="tx"><b></b><span></span><small></small></span><i class="dot" aria-hidden="true"></i>`;
+      bt.querySelector('b').textContent = nm(b);
+      bt.querySelector('span span').textContent = 'Cama ' + pad(b) + ' — ' + (m.pid || 'sem ID');
+      bt.querySelector('small').textContent = (old ? 'Sem dados desde ' : 'Recebido ') + new Date(m.last).toLocaleDateString('pt-PT') + ' — ' + hm(m.last);
+      bt.onclick = () => openBed(b);
+      li.append(bt); ul.append(li);
+    });
+  }
+
+  function renderWarn() {
+    $('src').textContent = lastMsg ? 'Última mensagem da Gateway às ' + hms(lastMsg) : 'À espera da Gateway';
+    const w = $('warn');
+    if (lastMsg && late(lastMsg)) {
+      const s = Math.round((Date.now() - lastMsg) / 1000);
+      w.hidden = false;
+      w.textContent = 'Não chegam dados da Gateway há ' + (s >= 60 ? Math.floor(s / 60) + ' min' : s + ' s') + '. Verifica a Gateway e a rede: as tendências vão ficar com um buraco.';
+    } else w.hidden = true;
+  }
+
+  /* ---------- Tendências ---------- */
+  const CH = {
+    cHr:   { lo: 0, hi: 200, ticks: [50, 100, 150], lim: [45, 120], lines: [{ k: 'hr', c: '#14853b' }] },
+    cSp:   { lo: 70, hi: 100, ticks: [80, 90, 100], lim: [85], lines: [{ k: 'spo2', c: '#1f2f5c' }] },
+    cNibp: { lo: 20, hi: 200, ticks: [50, 100, 150], nibp: true, lines: [{ k: 'map', c: '#7a3fb0' }] },
+    cRr:   { lo: 0, hi: 40, ticks: [10, 20, 30], lim: [8, 30], lines: [{ k: 'rr', c: '#0b7fa8' }] }
+  };
+  function draw(id, h, win, now) {
+    const cv = $(id), cfg = CH[id];
+    const dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const L = 34, R = 8, T = 6, B = 20;
+    const x = t => L + (W - L - R) * (1 - (now - t) / win);
+    const y = v => T + (H - T - B) * (1 - (Math.max(cfg.lo, Math.min(cfg.hi, v)) - cfg.lo) / (cfg.hi - cfg.lo));
+    g.font = '11px Roboto, Arial, sans-serif'; g.fillStyle = '#6b7685'; g.strokeStyle = '#e3e7ee'; g.lineWidth = 1;
+    cfg.ticks.forEach(v => { g.beginPath(); g.moveTo(L, y(v) + .5); g.lineTo(W - R, y(v) + .5); g.stroke(); g.textAlign = 'right'; g.fillText(v, L - 5, y(v) + 4); });
+    g.textAlign = 'center';
+    for (let i = 0; i <= 4; i++) { const t = now - win + i * win / 4; g.fillText(hm(t), Math.min(W - R - 14, Math.max(L + 14, x(t))), H - 5); }
+    if (cfg.lim) { g.save(); g.setLineDash([4, 4]); g.strokeStyle = '#d9a400'; cfg.lim.forEach(v => { g.beginPath(); g.moveTo(L, y(v) + .5); g.lineTo(W - R, y(v) + .5); g.stroke(); }); g.restore(); }
+    const pts = h.filter(p => p.t >= now - win - iv);
+    const gap = 1.8 * iv;
+    if (cfg.nibp) {
+      g.strokeStyle = '#7a3fb0'; g.lineWidth = 2;
+      pts.forEach(p => { if (p.sys == null) return; const X = x(p.t); g.beginPath(); g.moveTo(X, y(p.sys)); g.lineTo(X, y(p.dia)); g.moveTo(X - 3, y(p.sys)); g.lineTo(X + 3, y(p.sys)); g.moveTo(X - 3, y(p.dia)); g.lineTo(X + 3, y(p.dia)); g.stroke(); });
+    }
+    cfg.lines.forEach(ln => {
+      g.strokeStyle = ln.c; g.fillStyle = ln.c; g.lineWidth = 2;
+      let prev = null;
+      g.beginPath();
+      pts.forEach(p => {
+        const v = p[ln.k];
+        if (v == null) { prev = null; return; }
+        if (prev && p.t - prev.t <= gap) g.lineTo(x(p.t), y(v)); else g.moveTo(x(p.t), y(v));
+        prev = p;
+      });
+      g.stroke();
+      pts.forEach(p => { const v = p[ln.k]; if (v == null) return; g.beginPath(); g.arc(x(p.t), y(v), 2.2, 0, 7); g.fill(); });
+    });
+  }
+
+  function renderView() {
+    if (!cur || !has(cur)) return;
+    const h = hist[cur], m = meta[cur] || {};
+    $('pName').textContent = nm(cur);
+    $('pMeta').textContent = 'UCI 1 / Cama ' + pad(cur) + (m.pid ? ' · N ' + m.pid : ' · sem ID') + ' · há ' + since(cur);
+    $('pLast').textContent = 'Última mensagem às ' + hms(m.last);
+    const now = Date.now();
+    // Período escolhido; "Tudo" mostra desde a primeira mensagem deste doente.
+    const win = range || Math.max(5 * 60000, now - h[0].t + iv);
+    ['cHr', 'cSp', 'cNibp', 'cRr'].forEach(id => draw(id, h, win, now));
+    const last = h.slice(-12);
+    const v = x => x == null ? '<td class="na">---</td>' : `<td>${x}</td>`;
+    const row = (lbl, f) => `<tr><th scope="row">${lbl}</th>${last.map(f).join('')}</tr>`;
+    $('fsTab').innerHTML = `<thead><tr><th scope="col">Hora</th>${last.map(p => `<th scope="col">${hm(p.t)}${iv < 60000 ? '<small>:' + pad(new Date(p.t).getSeconds()) + '</small>' : ''}</th>`).join('')}</tr></thead><tbody>` +
+      row('HR bpm', p => v(p.hr)) + row('SpO₂ %', p => v(p.spo2)) +
+      row('NIBP mmHg', p => p.sys == null ? v(null) : `<td>${p.sys}/${p.dia} <small>(${p.map})</small></td>`) +
+      row('ART mmHg', p => p.as == null ? v(null) : `<td>${p.as}/${p.ad}</td>`) +
+      row('RR 1/min', p => v(p.rr)) + row('etCO₂ mmHg', p => v(p.co2)) + '</tbody>';
+    const sc = $('fsScroll'); sc.scrollLeft = sc.scrollWidth;
+    $('raw').textContent = (m.raw || '').split('\r').join('\n');
+  }
+
+  function openBed(b) {
+    cur = b;
+    $('map').hidden = true; $('view').hidden = false; $('back').hidden = false;
+    $('title').textContent = 'TENDÊNCIAS · CAMA ' + pad(b);
+    render(); $('back').focus();
+  }
+  function openMap() {
+    cur = 0;
+    $('map').hidden = false; $('view').hidden = true; $('back').hidden = true;
+    $('title').textContent = 'LOCAIS';
+    render();
+  }
+
+  function render() {
+    const d = new Date();
+    $('clock').textContent = S.clock(d);
+    $('date').textContent = d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
+    renderWarn(); renderList();
+    if (cur) renderView(); else renderMap();
+  }
+
+  document.querySelectorAll('.clrange button').forEach(bt => bt.onclick = () => {
+    range = Number(bt.dataset.w);
+    document.querySelectorAll('.clrange button').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
+    renderView();
+  });
+  $('back').onclick = openMap;
+  $('bPac').onclick = openMap;
+  $('bSrc').onclick = () => { $('q').focus(); };
+  $('q').oninput = renderList;
+  document.querySelectorAll('.clseg button').forEach(bt => bt.onclick = () => {
+    filt = bt.dataset.f;
+    document.querySelectorAll('.clseg button').forEach(x => x.setAttribute('aria-pressed', String(x === bt)));
+    renderList();
+  });
+  $('fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) { /* sem suporte */ } };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur) openMap(); });
+  window.addEventListener('resize', () => { if (cur) renderView(); });
+
+  $('go').onclick = () => {
+    S.wake();
+    $('start').hidden = true; $('app').hidden = false;
+    S.connect(setNet);
+    render(); setInterval(render, 2000);
+  };
+}
+</script>
+</body>
+</html>

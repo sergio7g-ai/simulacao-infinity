@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Infinity Central simulada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body class="cen">
+<header class="cbar">
+  <span>UCI 1</span>
+  <span class="clk" id="clock">--:--</span>
+  <span class="r"><span id="count">0 de 12 camas ligadas</span></span>
+</header>
+<main class="cmain">
+  <section class="col" id="colL" aria-label="Camas 1 a 6"></section>
+  <section class="col" id="colR" aria-label="Camas 7 a 12"></section>
+  <nav class="side" aria-label="Comandos da central">
+    <button id="kM" aria-haspopup="dialog" title="Tecla M">Ligar monitores (M)</button>
+    <button id="kP" aria-haspopup="dialog" title="Tecla P">Patient Watch (P)</button>
+    <button id="kA" title="Tecla A">Central de alarmes (A)</button>
+    <button id="snd" aria-pressed="false">Som da central</button>
+    <button id="sil" aria-pressed="false">Silenciar 2 min</button>
+    <button id="clear" hidden>Remover sem ligação</button>
+    <button id="demo" aria-pressed="false">Demonstração</button>
+    <span class="net" id="net">a ligar</span>
+  </nav>
+  <div class="waiting" id="empty">
+    <h1>À espera de monitores</h1>
+    <p>Carrega na tecla <kbd>M</kbd> para mostrar os códigos. Cada técnico lê o da sua cama e o monitor aparece aqui assim que se liga à rede.</p>
+    <p class="sm" id="modeNote"></p>
+  </div>
+</main>
+<footer class="cfoot">
+  <span>Simulação para formação · não é um equipamento real</span>
+  <span class="brand">Dräger</span>
+</footer>
+
+<div class="qrov" id="qrov" hidden role="dialog" aria-modal="true" aria-labelledby="qrT">
+  <div class="qrhead">
+    <h2 id="qrT">Ligar monitores</h2>
+    <p>Lê o código da tua cama com a câmara do telemóvel, deita o telemóvel e toca em "Ligar monitor".</p>
+    <button id="qrClose">Fechar (M ou Esc)</button>
+  </div>
+  <div class="qrs" id="qrs"></div>
+</div>
+
+<div class="qrov" id="pov" hidden role="dialog" aria-modal="true" aria-labelledby="pT">
+  <div class="qrhead">
+    <h2 id="pT">Ligar o Mobile Patient Watch</h2>
+    <p>Lê o código com o telemóvel ou o tablet. Vês todas as camas, com os alarmes, mas não os podes pausar nem desligar daí.</p>
+    <button id="pClose">Fechar (P ou Esc)</button>
+  </div>
+  <a class="qr pbig" id="pLink" href="mpw.html" target="_blank" rel="noopener"><div class="box" id="pBox"></div><b>Mobile Patient Watch</b></a>
+</div>
+
+<iframe class="acframe" id="acf" title="Central de alarmes" hidden></iframe>
+
+<script>
+// Um QR code abre este endereço com #cama-N: segue logo para o monitor dessa cama.
+(function route() {
+  const go = () => {
+    if (location.hash === '#mpw') { location.replace('mpw.html'); return; }
+    if (location.hash === '#alarmes') { location.replace('alarmes.html'); return; }
+    if (location.hash === '#gw') { location.replace('gateway.html'); return; }
+    if (location.hash === '#clin') { location.replace('clinico.html'); return; }
+    const m = /^#(cama|acp)-(\d{1,2})$/.exec(location.hash);
+    if (m) location.replace((m[1] === 'acp' ? 'acp.html' : 'monitor.html') + '?cama=' + m[2]);
+  };
+  go(); window.addEventListener('hashchange', go);
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SIM;
+  const STALE = 5000;
+  const RANK = { low: 1, med: 2, high: 3 };
+  const pad = n => String(n).padStart(2, '0');
+  const mmss = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  const data = {};    // última mensagem de cada cama
+  const active = {};  // camas que já se ligaram
+  let soundOn = false, silUntil = 0, demo = null;
+
+  /* 12 lugares fixos: camas 1 a 6 à esquerda, 7 a 12 à direita */
+  const tiles = {};
+  for (let b = 1; b <= 12; b++) {
+    const t = document.createElement('article');
+    t.className = 'tile free'; t.id = 't' + b;
+    t.innerHTML = `
+      <div class="th"><b>Cama ${pad(b)}</b><span class="pt"></span><span class="ps"></span><span class="am"></span></div>
+      <div class="tb">
+        <div class="tw"><div class="cvw"><canvas></canvas></div>
+          <div class="nums"><span class="a">ART ---</span><span class="n">NIBP ---</span><span class="r">RR ---</span></div></div>
+        <div class="tv hr"><i>HR</i><b>---</b></div>
+        <div class="tv sp"><i>SpO₂</i><b>---</b></div>
+      </div>
+      <div class="ov" hidden></div>`;
+    (b <= 6 ? $('colL') : $('colR')).append(t);
+    tiles[b] = t;
+  }
+
+  function activate(b) {
+    if (active[b]) return;
+    active[b] = { lastAlarm: '' };
+    const t = tiles[b];
+    t.classList.remove('free'); t.classList.add('new');
+    setTimeout(() => t.classList.remove('new'), 1200);
+    if (!t.dataset.sw) {
+      t.dataset.sw = '1';
+      S.sweep(t.querySelector('canvas'), [S.ROWS.ecg, S.ROWS.pleth], () => {
+        const d = data[b];
+        return active[b] && d && Date.now() - d.t < STALE && !d.standby ? d : null;
+      }, 6);
+    }
+  }
+  function release(b) {
+    delete active[b]; delete data[b];
+    const t = tiles[b];
+    t.className = 'tile free';
+    t.querySelector('.am').className = 'am'; t.querySelector('.am').textContent = '';
+    t.querySelector('.pt').textContent = ''; t.querySelector('.ps').textContent = '';
+    t.querySelector('.ov').hidden = true;
+  }
+
+  /* Códigos QR (tecla M) */
+  const pub = (window.SIM_CONFIG && SIM_CONFIG.publicUrl) || location.href.split('#')[0].split('?')[0];
+  const qrUrl = i => pub.split('#')[0] + '#cama-' + i;
+  let qrBuilt = false;
+  function buildQr() {
+    if (qrBuilt) return; qrBuilt = true;
+    for (let i = 1; i <= 12; i++) {
+      const a = document.createElement('a');
+      a.className = 'qr'; a.href = 'monitor.html?cama=' + i; a.title = qrUrl(i); a.target = '_blank'; a.rel = 'noopener';
+      const box = document.createElement('div'); box.className = 'box';
+      const bt = document.createElement('b'); bt.textContent = 'Cama ' + i;
+      a.append(box, bt); $('qrs').append(a);
+      try { new QRCode(box, { text: qrUrl(i), width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); }
+      catch (e) { box.textContent = 'QR indisponível'; }
+    }
+    // ACP ligados ao M540 das camas 1 e 2.
+    [1, 2].forEach(i => {
+      const url = pub.split('#')[0] + '#acp-' + i;
+      const a = document.createElement('a');
+      a.className = 'qr acpq'; a.href = 'acp.html?cama=' + i; a.title = url; a.target = '_blank'; a.rel = 'noopener';
+      const box = document.createElement('div'); box.className = 'box';
+      const bt = document.createElement('b'); bt.textContent = 'ACP · Cama ' + i;
+      a.append(box, bt); $('qrs').append(a);
+      try { new QRCode(box, { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); }
+      catch (e) { box.textContent = 'QR indisponível'; }
+    });
+    // Gateway e software clínico.
+    [['gw', 'gateway.html', 'Gateway'], ['clin', 'clinico.html', 'Software clínico']].forEach(([h, page, lbl]) => {
+      const url = pub.split('#')[0] + '#' + h;
+      const a = document.createElement('a');
+      a.className = 'qr acpq itq'; a.href = page; a.title = url; a.target = '_blank'; a.rel = 'noopener';
+      const box = document.createElement('div'); box.className = 'box';
+      const bt = document.createElement('b'); bt.textContent = lbl;
+      a.append(box, bt); $('qrs').append(a);
+      try { new QRCode(box, { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); }
+      catch (e) { box.textContent = 'QR indisponível'; }
+    });
+  }
+  function markConnected() {
+    document.querySelectorAll('#qrs .qr:not(.acpq)').forEach((a, i) => {
+      const d = data[i + 1];
+      a.classList.toggle('in', !!(d && Date.now() - d.t < STALE));
+    });
+  }
+  let lastFocus = null;
+  function toggleQr(show) {
+    const ov = $('qrov');
+    show = show === undefined ? ov.hidden : show;
+    if (show) { buildQr(); markConnected(); lastFocus = document.activeElement; ov.hidden = false; $('qrClose').focus(); }
+    else { ov.hidden = true; if (lastFocus) lastFocus.focus(); }
+  }
+  // Patient Watch (tecla P): um único código para todos.
+  let pBuilt = false;
+  function toggleP(show) {
+    const ov = $('pov');
+    show = show === undefined ? ov.hidden : show;
+    if (show) {
+      if (!$('qrov').hidden) toggleQr(false);
+      if (!pBuilt) {
+        pBuilt = true;
+        const url = pub.split('#')[0] + '#mpw';
+        $('pLink').title = url;
+        try { new QRCode($('pBox'), { text: url, width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M }); }
+        catch (e) { $('pBox').textContent = 'QR indisponível'; }
+      }
+      lastFocus = document.activeElement; ov.hidden = false; $('pClose').focus();
+    } else { ov.hidden = true; if (lastFocus) lastFocus.focus(); }
+  }
+  // Central de alarmes no mesmo ecrã (tecla A). Continua a funcionar escondida, como um aparelho à parte.
+  function toggleA(show) {
+    const f = $('acf');
+    show = show === undefined ? f.hidden : show;
+    if (show) {
+      if (!$('qrov').hidden) toggleQr(false);
+      if (!$('pov').hidden) toggleP(false);
+      if (!f.src) f.src = 'alarmes.html?embed=1';
+      f.hidden = false; f.focus();
+      try { f.contentWindow.focus(); } catch (e) { /* ainda a carregar */ }
+    } else { f.hidden = true; window.focus(); $('kA').focus(); }
+  }
+  window.addEventListener('message', e => { if (e.origin === location.origin && e.data === 'sim:closeAC') toggleA(false); });
+  $('kA').onclick = () => toggleA(true);
+  $('kP').onclick = () => toggleP(true);
+  $('pClose').onclick = () => toggleP(false);
+  $('kM').onclick = () => toggleQr(true);
+  $('qrClose').onclick = () => toggleQr(false);
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if (!$('pov').hidden) toggleP(false); toggleQr(); }
+    else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); if (!$('acf').hidden) toggleA(false); toggleP(); }
+    else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); toggleA(); }
+    else if (e.key === 'Escape') { if (!$('qrov').hidden) toggleQr(false); if (!$('pov').hidden) toggleP(false); }
+  });
+
+  function setNet(s) {
+    const el = $('net');
+    el.className = 'net ' + s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+  }
+
+  function receive(m) {
+    if (!m || m.k !== 'v' || !(m.bed >= 1 && m.bed <= 12)) return;
+    data[m.bed] = m;
+    activate(m.bed);
+  }
+  S.on(receive);
+
+  function render() {
+    $('clock').textContent = S.clock(new Date());
+    const now = Date.now();
+    let top = null, lost = 0, n = 0;
+    Object.keys(active).forEach(k => {
+      const b = Number(k), t = tiles[b], d = data[b];
+      n++;
+      const live = d && now - d.t < STALE;
+      let alarm = null, paused = 0, ovText = '';
+      if (!live) { alarm = { p: 'low', t: 'Sem comunicação' }; lost++; ovText = 'Sem comunicação com o monitor'; }
+      else if (d.discharged) ovText = 'Sem doente admitido';
+      else if (d.standby) ovText = 'Standby';
+      else { alarm = d.alarm; paused = d.paused; }
+      if (live && d.code && now - d.code < 60000 && !alarm) alarm = { p: 'low', t: 'Code ' + S.clock(new Date(d.code)) };
+      t.classList.toggle('lost', !live);
+      const ov = t.querySelector('.ov');
+      ov.hidden = !ovText; ov.textContent = ovText; ov.classList.toggle('sb', live);
+      t.querySelector('.pt').textContent = live && !d.discharged ? S.patName(d) + (d.pid ? ' · ID ' + d.pid : '') : '';
+      const am = t.querySelector('.am');
+      am.className = 'am' + (alarm ? ' ' + alarm.p + (alarm.p === 'high' && !paused ? ' blink' : '') : '');
+      am.textContent = alarm ? alarm.t : '';
+      t.querySelector('.ps').textContent = paused ? 'Pausa ' + mmss(paused) : '';
+      const hr = t.querySelector('.tv.hr'), sp = t.querySelector('.tv.sp');
+      [hr, sp].forEach(c => c.classList.remove('on', 'high', 'med', 'low'));
+      const show = live && !d.standby;
+      hr.querySelector('b').textContent = show ? S.fmt(d.hr) : '---';
+      sp.querySelector('b').textContent = show ? S.fmt(d.spo2) : '---';
+      t.querySelector('.nums .a').textContent = 'ART ' + (show && d.as !== null ? `${d.as}/${d.ad} (${d.am})` : '---');
+      t.querySelector('.nums .n').textContent = 'NIBP ' + (show ? `${d.sys}/${d.dia}` : '---');
+      t.querySelector('.nums .r').textContent = 'RR ' + (show ? S.fmt(d.rr) : '---');
+      if (show && alarm && d.par) (d.par === 'hr' ? hr : sp).classList.add('on', alarm.p);
+      if (alarm && !paused && RANK[alarm.p] && (!top || RANK[alarm.p] > RANK[top])) top = alarm.p;
+    });
+    $('empty').hidden = n > 0;
+    $('count').textContent = `${n - lost} de 12 camas ligadas`;
+    $('clear').hidden = lost === 0;
+    if (!$('qrov').hidden) markConnected();
+    const silLeft = Math.max(0, Math.ceil((silUntil - now) / 1000));
+    $('sil').setAttribute('aria-pressed', String(silLeft > 0));
+    $('sil').textContent = silLeft ? 'Silenciada ' + mmss(silLeft) : 'Silenciar 2 min';
+    S.audio.setAlarm(soundOn && !silLeft ? top : null);
+  }
+  setInterval(render, 500);
+
+  $('snd').onclick = () => {
+    soundOn = !soundOn;
+    if (soundOn) S.audio.unlock();
+    $('snd').setAttribute('aria-pressed', String(soundOn));
+    $('snd').textContent = soundOn ? 'Som ligado' : 'Som da central';
+    render();
+  };
+  $('sil').onclick = () => { silUntil = silUntil > Date.now() ? 0 : Date.now() + 120000; render(); };
+  $('clear').onclick = () => {
+    const now = Date.now();
+    Object.keys(active).forEach(k => { const d = data[k]; if (!d || now - d.t >= STALE) release(Number(k)); });
+    render();
+  };
+
+  // Demonstração: as camas ligam-se uma a uma, para ensaiar sem telemóveis.
+  $('demo').onclick = () => {
+    if (demo) { clearInterval(demo); demo = null; $('demo').setAttribute('aria-pressed', 'false'); return; }
+    const pts = {};
+    for (let b = 1; b <= 12; b++) if (!(data[b] && data[b].src !== 'demo' && Date.now() - data[b].t < STALE)) pts[b] = new S.Patient(b);
+    const ids = Object.keys(pts), keys = Object.keys(S.SCEN);
+    let n = 0;
+    demo = setInterval(() => {
+      n++;
+      ids.slice(0, n).forEach(id => { const p = pts[id]; p.step(); receive(Object.assign(p.snapshot(0), { src: 'demo' })); });
+      if (n > ids.length && n % 10 === 0) {
+        const p = pts[ids[Math.floor(Math.random() * ids.length)]];
+        p.setScen(Math.random() < .5 ? 'normal' : keys[1 + Math.floor(Math.random() * (keys.length - 1))]);
+      }
+    }, 1000);
+    $('demo').setAttribute('aria-pressed', 'true');
+  };
+
+  const cloud = !!(window.SIM_CONFIG && SIM_CONFIG.supabaseUrl && SIM_CONFIG.supabaseAnonKey);
+  $('modeNote').textContent = cloud ? 'Ligação em tempo real via Supabase.' : 'Modo local: sem Supabase configurado, só aparecem monitores abertos noutros separadores deste mesmo browser.';
+  S.connect(setNet);
+  render();
+}
+</script>
+</body>
+</html>

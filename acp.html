@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eef0f3">
+<title>Infinity ACP simulado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body class="acpb">
+<section class="start" id="start">
+  <h1>Infinity Acute Care (ACP)</h1>
+  <p>Este ecrã é o ACP ligado ao M540 de uma cama. O que fizeres aqui chega ao monitor, e o que se faz no monitor aparece aqui. É uma simulação para formação.</p>
+  <p class="tip"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="4" y="12" width="36" height="20" rx="3" fill="none" stroke="#3fe36b" stroke-width="2.5"/><circle cx="35" cy="22" r="1.8" fill="#3fe36b"/></svg>Usa o ecrã na horizontal.</p>
+  <label for="bedSel">Ligar ao M540 da <select id="bedSel"></select></label>
+  <button class="go" id="go">Ligar ACP</button>
+</section>
+
+<div class="acp" id="dev" hidden>
+  <div class="prov">provided by <b>Dräger</b></div>
+  <div class="ascr">
+    <div class="amain">
+      <header class="atop">
+        <svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><circle cx="8" cy="3.5" r="3" fill="#fff"/><path d="M3 8h10l-1 7h-2l-.5 7h-3L6 15H4z" fill="#fff"/></svg>
+        <span class="bed"><span id="bedLbl">Cama 01</span><small id="acpPat">UCI1 · M540</small></span>
+        <span class="clk" id="clock">--:--</span>
+        <span class="amsg" id="msg" role="status" aria-live="assertive"></span>
+        <span class="link" id="link">a ligar ao M540</span>
+        <span class="vol"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4v3l-1.5 2h11L12 9V6a4 4 0 0 0-4-4zM6.5 13a1.5 1.5 0 0 0 3 0" fill="none" stroke="#fff" stroke-width="1.3"/></svg><span id="vol">50%</span></span>
+      </header>
+      <div class="arows" id="arows"></div>
+      <div class="abot">
+        <div class="ab nibp"><span class="l">NIBP <i>mmHg</i></span><span class="nt" id="nibpT"></span><b id="vNIBP">---</b></div>
+        <div class="ab tmp"><span class="l">Ta <i>°C</i></span><b id="vTa">36.5</b></div>
+        <div class="ab tmp2"><span class="l">Tb</span><b id="vTb">37.1</b><span class="dt">ΔT <em id="vDT">0.6</em></span></div>
+        <div class="ab sphb"><span class="l">SpHb</span><b>OFF</b><span class="dt">SpOC <em>16</em></span></div>
+      </div>
+      <div class="priv" id="priv" hidden><span>Modo de privacidade</span><small>Toca para mostrar os dados</small></div>
+      <div class="nolink" id="nolink" hidden><b>Sem ligação ao M540</b><span>O ACP deixou de receber dados do monitor desta cama.</span></div>
+    </div>
+    <nav class="amenu" aria-label="Menu do ACP">
+      <div class="top">
+        <button id="bAlarms">Alarms <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="2"/><path d="M10 4l6 11H4z"/></svg></button>
+        <button id="bSens">Sensors/ parameters <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="2"/><path d="M4 12c2-6 4 6 6 0s4 6 6 0"/></svg></button>
+        <button id="bTrend">Tabular trend <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="2"/><path d="M4 6h12M4 10h12M4 14h12M9 4v13"/></svg></button>
+        <button id="bSetup">System setup <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="2"/><circle cx="10" cy="10" r="3"/></svg></button>
+      </div>
+      <div class="bot">
+        <button id="bNibp">Start NIBP</button>
+        <button id="bPriv" aria-pressed="false">Privacy mode</button>
+        <button id="bStby" aria-pressed="false">Standby</button>
+        <button id="bPause" class="ap" aria-pressed="false">Audio pause</button>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<div class="rotate" role="alert">
+  <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="6" width="24" height="52" rx="4" fill="none" stroke="#3fe36b" stroke-width="3"/><circle cx="32" cy="51" r="2.2" fill="#3fe36b"/></svg>
+  Roda o ecrã para a horizontal.
+</div>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="shT">
+    <h2 id="shT"></h2>
+    <div id="shBody"></div>
+    <button class="ghost" id="closeSheet">Fechar</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SIM;
+  const STALE = 5000;
+  const pad = n => String(n).padStart(2, '0');
+  const mmss = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  const sel = $('bedSel');
+  for (let i = 1; i <= S.BEDS; i++) sel.insertAdjacentHTML('beforeend', `<option value="${i}">Cama ${i}</option>`);
+  const qb = parseInt(new URLSearchParams(location.search).get('cama'), 10);
+  if (qb >= 1 && qb <= S.BEDS) { sel.value = String(qb); $('go').textContent = 'Ligar ACP ao M540 da Cama ' + qb; }
+
+  let bed = 0, d = null, priv = false;
+  const hist = { hr: [], pvc: [], st: [], spo2: [], rr: [] };
+  const PRIO_COLOR = { high: 'var(--hi)', med: 'var(--md)', low: 'var(--lo)' };
+  const live = () => d && Date.now() - d.t < STALE;
+
+  /* Cinco linhas, como no ACP: tendência à esquerda, curva ao centro, valores à direita */
+  const E = S.ROWS.ecg;
+  const ROWS = [
+    { id: 'hr', tl: 'HR bpm', wl: 'ECG II mV', row: E, val: `<span class="l">HR <i>bpm</i></span><b id="vHR" class="big">---</b>`, c: 'var(--ecg)', tmin: 30, tmax: 160 },
+    { id: 'pvc', tl: 'PVC bpm', wl: 'ECG I mV', row: { color: E.color, min: E.min, max: E.max, fn: (p, s) => E.fn(p, s) * .6 },
+      val: `<span class="l">ARR <i>No unit</i></span><span class="r">PVC</span><em id="vARR" class="arr2">---</em><b id="vPVC">0</b>`, c: 'var(--ecg)', tmin: 0, tmax: 10 },
+    { id: 'st', tl: 'STI mV', wl: 'ECG III mV', row: { color: E.color, min: E.min, max: E.max, fn: (p, s) => E.fn(p, s) * .45 },
+      val: `<span class="l3"><span>STaVF</span><span>STV1</span><span>STV2</span></span><span class="st3"><b>0.03</b><b>0.03</b><b>0.05</b></span>`, c: 'var(--ecg)', tmin: -1, tmax: 1 },
+    { id: 'spo2', tl: 'SpO₂ %', wl: 'SpO₂', row: S.ROWS.pleth,
+      val: `<span class="l">SpO₂ <i>%</i></span><span class="r">PLS<br><em id="vPLS">--</em><br>PI<br><em id="vPI">--</em></span><b id="vSP" class="big">---</b>`, c: 'var(--sp)', tmin: 80, tmax: 100 },
+    { id: 'rr', tl: 'RRi /min', wl: 'RRi Ohm', row: { color: '#5aa9ff', min: -1.2, max: 1.2, fn: (p, s) => s.rr ? Math.sin(p.r * 2 * Math.PI) : 0 },
+      val: `<span class="l">RRi <i>/min</i></span><b id="vRR" class="big">---</b>`, c: '#5aa9ff', tmin: 0, tmax: 40 }
+  ];
+  $('arows').innerHTML = ROWS.map(r => `
+    <div class="arow" id="row-${r.id}" style="--c:${r.c}">
+      <div class="trend"><span>${r.tl}</span><canvas></canvas></div>
+      <div class="wave"><span style="color:${r.c}">${r.wl}</span><canvas></canvas></div>
+      <div class="aval" id="val-${r.id}">${r.val}</div>
+    </div>`).join('');
+
+  function drawTrends() {
+    ROWS.forEach(r => {
+      const cv = document.querySelector(`#row-${r.id} .trend canvas`);
+      const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+      if (!W || !H) return;
+      cv.width = W * dpr; cv.height = H * dpr;
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.strokeStyle = getComputedStyle(cv.parentNode.parentNode).getPropertyValue('--c').trim() || '#3fe36b';
+      c.lineWidth = 1.5; c.beginPath();
+      const a = hist[r.id], n = 120;
+      a.forEach((v, i) => {
+        if (v === null) return;
+        const x = W - (a.length - i) * (W / n), y = H - 4 - (Math.max(r.tmin, Math.min(r.tmax, v)) - r.tmin) / (r.tmax - r.tmin) * (H - 8);
+        if (i === 0 || a[i - 1] === null) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.stroke();
+    });
+  }
+
+  let toastT = 0;
+  function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); }
+  let opener = null;
+  function openSheet(title, html, from) { $('shT').textContent = title; $('shBody').innerHTML = html; opener = from || null; $('sheet').hidden = false; $('closeSheet').focus(); }
+  function closeSheet() { $('sheet').hidden = true; if (opener) opener.focus(); }
+  $('closeSheet').onclick = closeSheet;
+  $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+
+  const cmd = (act, extra) => S.send(Object.assign({ k: 'cmd', bed, act }, extra || {}));
+  function needLink() { if (!live()) { toast('Sem ligação ao M540 desta cama'); return false; } return true; }
+
+  $('bAlarms').onclick = e => {
+    if (!needLink()) return;
+    openSheet('Alarms · gerar um alarme no M540 da ' + $('bedLbl').textContent,
+      '<div class="grid">' + Object.entries(S.SCEN).map(([k, s]) =>
+        `<button class="scen" data-k="${k}" aria-pressed="${d.scen === k}"><div><div>${s.label}</div><span>${s.sub}</span></div><i class="dot" style="background:${s.alarm ? PRIO_COLOR[s.alarm.p] : 'var(--ecg)'}"></i></button>`).join('') + '</div>', e.currentTarget);
+  };
+  $('shBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    cmd('scen', { scen: b.dataset.k }); closeSheet(); toast('Pedido enviado ao M540');
+  });
+  $('bPause').onclick = () => { if (needLink()) cmd('pause', { on: !(d.paused > 0) }); };
+  $('bStby').onclick = () => { if (needLink()) cmd('standby', { on: !d.standby }); };
+  $('bNibp').onclick = () => { if (needLink()) { cmd('nibp'); toast('Start NIBP enviado ao M540'); } };
+  $('bPriv').onclick = () => { priv = !priv; $('priv').hidden = !priv; $('bPriv').setAttribute('aria-pressed', String(priv)); };
+  $('priv').onclick = () => { priv = false; $('priv').hidden = true; $('bPriv').setAttribute('aria-pressed', 'false'); };
+  $('bTrend').onclick = e => {
+    const rows = hist.hr.map((v, i) => ({ v, i })).filter(x => x.i % 10 === 0).slice(-12).reverse();
+    openSheet('Tabular trend · últimos minutos', '<div class="scroll"><table class="tt"><thead><tr><th>Há</th><th>HR</th><th>SpO₂</th><th>RR</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(x => `<tr><td>${hist.hr.length - 1 - x.i} s</td><td>${S.fmt(x.v)}</td><td>${S.fmt(hist.spo2[x.i])}</td><td>${S.fmt(hist.rr[x.i])}</td></tr>`).join('') : '<tr><td colspan="4">Ainda sem dados</td></tr>') + '</tbody></table></div>', e.currentTarget);
+  };
+  $('bSens').onclick = () => toast('Sensors/parameters não está disponível nesta simulação');
+  $('bSetup').onclick = () => toast('System setup não está disponível nesta simulação');
+
+  S.on(m => {
+    if (!m || m.k !== 'v' || m.bed !== bed) return;
+    d = m;
+  });
+
+  function render() {
+    $('clock').textContent = S.clock(new Date());
+    const ok = live();
+    $('nolink').hidden = ok || !bed;
+    $('link').textContent = ok ? 'Ligado ao M540' : 'Sem ligação ao M540';
+    $('acpPat').textContent = ok ? S.patName(d) + (d.pid ? ' · ID ' + d.pid : '') : 'UCI1 · M540';
+    $('link').className = 'link ' + (ok ? 'ok' : 'off');
+    const show = ok && !d.standby;
+    const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    set('vHR', show ? S.fmt(d.hr) : '---');
+    set('vARR', show ? ({ taqui: 'TACHY', bradi: 'BRADY', asys: 'ASYS' }[d.scen] || '---') : '---');
+    set('vSP', show ? S.fmt(d.spo2) : '---');
+    set('vPLS', show && d.spo2 !== null ? S.fmt(d.hr) : '--');
+    set('vPI', show && d.spo2 !== null ? (1.1 + (bed % 5) * .17).toFixed(2) : '--');
+    set('vRR', show && d.rr !== null ? d.rr.toFixed(1) : '---');
+    set('vNIBP', show ? `${d.sys}/${d.dia} (${d.map})` : '---');
+    set('nibpT', show && d.nibpAt ? S.clock(new Date(d.nibpAt)) : '');
+    const paused = ok ? d.paused : 0;
+    $('bPause').setAttribute('aria-pressed', String(paused > 0));
+    $('bPause').textContent = paused ? 'Audio paused ' + mmss(paused) : 'Audio pause';
+    $('bStby').setAttribute('aria-pressed', String(!!(ok && d.standby)));
+    const msg = $('msg');
+    ['val-hr', 'val-spo2'].forEach(id => $(id).classList.remove('on', 'high', 'med', 'low'));
+    if (show && d.alarm) {
+      msg.innerHTML = '';
+      const sp = document.createElement('span');
+      sp.className = d.alarm.p + (d.alarm.p === 'high' && !paused ? ' blink' : '');
+      sp.textContent = d.alarm.t + (paused ? '  · pausa ' + mmss(paused) : '');
+      msg.append(sp);
+      if (d.par) $(d.par === 'hr' ? 'val-hr' : 'val-spo2').classList.add('on', d.alarm.p);
+    } else if (ok && d.standby) msg.innerHTML = '<span class="pause">Standby</span>';
+    else msg.textContent = '';
+    S.audio.setAlarm(show && d.alarm && !paused ? d.alarm.p : null);
+  }
+
+  function sample() {
+    const ok = live() && !d.standby;
+    const push = (k, v) => { hist[k].push(v); if (hist[k].length > 120) hist[k].shift(); };
+    push('hr', ok ? d.hr : null); push('pvc', ok ? 0 : null); push('st', ok ? .03 : null);
+    push('spo2', ok ? d.spo2 : null); push('rr', ok ? d.rr : null);
+    drawTrends();
+  }
+
+  $('go').onclick = async () => {
+    S.audio.unlock(); S.wake();
+    try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) { /* sem suporte */ }
+    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { /* sem suporte */ }
+    bed = parseInt(sel.value, 10);
+    $('bedLbl').textContent = 'Cama ' + pad(bed);
+    document.title = 'ACP · Cama ' + bed;
+    history.replaceState(null, '', '?cama=' + bed);
+    $('start').hidden = true; $('dev').hidden = false; document.body.classList.add('running');
+    const ph = { b: 0, r: 0 };
+    ROWS.forEach((r, i) => S.sweep(document.querySelector(`#row-${r.id} .wave canvas`), [r.row], () => live() && !d.standby ? d : null, 6, { ph, owner: i === 0 }));
+    S.connect(() => {});
+    render(); setInterval(render, 500); setInterval(sample, 1000);
+  };
+}
+</script>
+</body>
+</html>

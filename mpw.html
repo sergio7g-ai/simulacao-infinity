@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Mobile Patient Watch simulado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body class="mpwb">
+<section class="start" id="start">
+  <h1>Mobile Patient Watch</h1>
+  <p>Vês todas as camas da unidade, como na Central, a partir do telemóvel ou do tablet. Os alarmes tocam aqui, mas não se podem pausar nem desligar a partir do Patient Watch. É uma simulação para formação.</p>
+  <button class="go" id="go">Ligar Patient Watch</button>
+  <p>O toque ativa o som dos alarmes. Tira o telemóvel do modo silencioso.</p>
+</section>
+
+<div class="mpw" id="app" hidden>
+  <header class="mh">
+    <button class="back" id="back" aria-label="Voltar à lista" hidden><svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
+    <div class="who">
+      <small>UCI 1</small>
+      <b id="hTitle">Todas as camas</b>
+      <span id="hSub" class="sub"></span>
+    </div>
+    <div class="nav" id="nav" hidden>
+      <button id="prev" aria-label="Cama anterior">‹</button>
+      <span id="pos"></span>
+      <button id="next" aria-label="Cama seguinte">›</button>
+    </div>
+    <span class="mnet" id="net"></span>
+  </header>
+
+  <main class="mm">
+    <section id="list" class="mlist" aria-label="Camas"></section>
+    <p class="mempty" id="empty">Ainda nenhum monitor está ligado à rede.</p>
+
+    <section id="detail" class="mdet" hidden>
+      <div class="malarm" id="dAlarm" role="status" aria-live="assertive"></div>
+      <div class="sbar">Monitoring measurements</div>
+      <div class="pgrid" id="dGrid"></div>
+      <div class="sbar">Curvas em tempo real</div>
+      <div class="mwaves"><canvas id="cv"></canvas><div class="labels" id="labels"></div><div class="moff" id="dOff" hidden></div></div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SIM;
+  const STALE = 5000;
+  const RANK = { low: 1, med: 2, high: 3 };
+  const pad = n => String(n).padStart(2, '0');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const data = {};
+  let cur = 0; // 0 = lista; senão, cama aberta
+
+  const beds = () => Object.keys(data).map(Number).sort((a, b) => a - b);
+  const live = b => data[b] && Date.now() - data[b].t < STALE;
+
+  function setNet(s) {
+    const el = $('net');
+    el.className = 'mnet ' + s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+  }
+
+  function stateOf(b) {
+    const d = data[b];
+    if (!live(b)) return { off: 'Sem comunicação', alarm: { p: 'low', t: 'Sem comunicação' } };
+    if (d.discharged) return { off: 'Sem doente admitido' };
+    if (d.standby) return { off: 'Standby' };
+    return { alarm: d.alarm };
+  }
+
+  function tiles(d, show, big) {
+    const v = x => show ? S.fmt(x) : '---';
+    const T = (cls, lbl, unit, val, extra) => `<div class="pt ${cls}"><span class="l">${lbl} <i>${unit}</i></span>${extra || ''}<b>${val}</b></div>`;
+    const list = [
+      T('hr', 'HR', 'bpm', v(d && d.hr)),
+      T('sp', 'SpO₂', '%', v(d && d.spo2), `<span class="pls">PLS <em>${show && d.spo2 !== null ? d.hr : '--'}</em></span>`),
+      T('rr', 'RRi', '1/min', v(d && d.rr)),
+      T('nibp', 'NIBP', 'mmHg', show ? `${d.sys}/${d.dia}<small>(${d.map})</small>` : '---'),
+      T('art', 'ART', 'mmHg', show && d.as !== null ? `${d.as}/${d.ad}<small>(${d.am})</small>` : '---'),
+      T('co2', 'etCO₂', 'mmHg', v(d && d.co2))
+    ];
+    if (big) list.push(T('ta', 'T a', '°C', show ? '36.5' : '---'), T('pi', 'PI', '%', show && d.spo2 !== null ? (1.1 + (d.bed % 5) * .17).toFixed(2) : '---'));
+    return list.join('');
+  }
+
+  function renderList() {
+    const bs = beds();
+    $('empty').hidden = bs.length > 0;
+    const html = bs.map(b => {
+      const d = data[b], st = stateOf(b), show = !st.off;
+      const a = st.alarm;
+      return `<button class="mcard${a ? ' al-' + a.p : ''}" data-bed="${b}">
+        <span class="ch"><b>Cama ${pad(b)}</b><span>${esc(S.patName(d))}${d.pid ? ' · ID ' + esc(d.pid) : ''}</span>${a ? `<em class="${a.p}${a.p === 'high' ? ' blink' : ''}">${a.t}</em>` : ''}</span>
+        <span class="pgrid sm">${tiles(d, show, false)}</span>
+        ${st.off && st.off !== 'Sem comunicação' ? `<span class="coff">${st.off}</span>` : ''}
+      </button>`;
+    }).join('');
+    $('list').innerHTML = html;
+  }
+
+  function renderDetail() {
+    const b = cur, d = data[b];
+    if (!d) { openList(); return; }
+    const st = stateOf(b), show = !st.off;
+    const bs = beds(), i = bs.indexOf(b);
+    $('hTitle').textContent = 'Cama ' + pad(b);
+    $('hSub').textContent = d.discharged ? 'Sem doente' : S.patName(d) + (d.pid ? ' · ID ' + d.pid : '');
+    $('pos').textContent = `${i + 1} de ${bs.length}`;
+    $('dGrid').innerHTML = tiles(d, show, true);
+    const al = $('dAlarm');
+    al.className = 'malarm' + (st.alarm ? ' ' + st.alarm.p + (st.alarm.p === 'high' ? ' blink' : '') : '');
+    al.textContent = st.alarm ? st.alarm.t + (d.paused && live(b) ? ' · som pausado no monitor' : '') : '';
+    $('dOff').hidden = !st.off; $('dOff').textContent = st.off || '';
+    if (show && st.alarm && d.par) {
+      const t = $('dGrid').querySelector(d.par === 'hr' ? '.hr' : '.sp');
+      if (t) t.classList.add('on', st.alarm.p);
+    }
+  }
+
+  function render() {
+    if (cur) renderDetail(); else renderList();
+    // Som: o alarme mais grave de todas as camas (o Patient Watch não pausa nem desliga alarmes).
+    let top = null;
+    beds().forEach(b => {
+      const st = stateOf(b), d = data[b];
+      const a = st.alarm;
+      if (a && !(live(b) && d.paused) && (!top || RANK[a.p] > RANK[top])) top = a.p;
+    });
+    S.audio.setAlarm(top);
+  }
+
+  const wRows = [
+    Object.assign({}, S.ROWS.ecg, { color: '#1f9a45' }),
+    Object.assign({}, S.ROWS.pleth, { color: '#1f2f5c' }),
+    Object.assign({}, S.ROWS.art, { color: '#d42a2a' })
+  ];
+  let sw = null;
+  function openBed(b) {
+    cur = b;
+    $('list').hidden = true; $('empty').hidden = true; $('detail').hidden = false;
+    $('back').hidden = false; $('nav').hidden = false;
+    $('labels').innerHTML = wRows.map((r, i) => `<span style="top:calc(${i * 33.33}% + 2px);color:${r.color}">${r.label}</span>`).join('');
+    if (!sw) sw = S.sweep($('cv'), wRows, () => { const d = data[cur]; return cur && live(cur) && !d.standby ? d : null; }, 5);
+    else sw.reset();
+    render(); $('back').focus();
+  }
+  function openList() {
+    cur = 0;
+    $('detail').hidden = true; $('list').hidden = false;
+    $('back').hidden = true; $('nav').hidden = true;
+    $('hTitle').textContent = 'Todas as camas'; $('hSub').textContent = '';
+    render();
+  }
+  function step(dir) {
+    const bs = beds(); if (!bs.length || !cur) return;
+    const i = bs.indexOf(cur);
+    openBed(bs[(i + dir + bs.length) % bs.length]);
+  }
+
+  $('list').addEventListener('click', e => { const c = e.target.closest('.mcard'); if (c) openBed(Number(c.dataset.bed)); });
+  $('back').onclick = openList;
+  $('prev').onclick = () => step(-1);
+  $('next').onclick = () => step(1);
+  document.addEventListener('keydown', e => {
+    if (!cur) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'Escape') openList();
+  });
+  // Deslizar o dedo para mudar de cama.
+  let sx = null;
+  $('detail').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  $('detail').addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1);
+  });
+
+  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12) data[m.bed] = m; });
+
+  $('go').onclick = () => {
+    S.audio.unlock(); S.wake();
+    $('start').hidden = true; $('app').hidden = false;
+    S.connect(setNet);
+    render(); setInterval(render, 1000);
+  };
+}
+</script>
+</body>
+</html>

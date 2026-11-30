@@ -1,0 +1,32 @@
+# Rede Infinity simulada (M540 + Central)
+
+Simulação para formação de técnicos. Não é software Dräger nem um equipamento real.
+
+## Ficheiros
+- `index.html`: a **Central**, que é o painel principal e se projeta. A tecla **M** (ou o botão "Ligar monitores") mostra os QR codes das camas 1 a 12; volta a carregar em M ou em Esc para fechar. As camas já ligadas aparecem marcadas.
+- `acp.html?cama=N`: o **ACP** ligado ao M540 da cama N. Os QR codes para o ACP da cama 1 e da cama 2 aparecem também com a tecla M. O botão Alarms do ACP gera alarmes no M540, e Audio pause, Standby e Start NIBP atuam no monitor. O que se faz no M540 aparece logo no ACP.
+- `mpw.html`: o **Mobile Patient Watch**. A tecla **P** na Central mostra o QR. A vista geral mostra só os parâmetros de todas as camas; ao tocar numa cama vês as curvas e os valores, e mudas de cama com ‹ ›, com as setas do teclado ou deslizando o dedo. Os alarmes tocam, mas não se pausam nem desligam a partir daqui.
+- `alarmes.html`: a **central de alarmes**. A tecla **A** na Central abre-a no mesmo ecrã, e voltar a carregar em A regressa à Central principal (ela continua a funcionar escondida). Começa desligada. Ligada, é a única que toca, e os M540, os ACP, o Patient Watch e a Central ficam só com sinais visuais, com o aviso "Som na central de alarmes". Desligada (botão ou tecla L), ou se perder a ligação durante 4 s, o som volta a cada aparelho.
+- `gateway.html`: a **Gateway**. Recolhe os dados de todos os monitores e envia, minuto a minuto, uma mensagem HL7 ORU^R01 por cama para o software clínico. Não mostra valores de doentes: só as camas ligadas, as mensagens enviadas e o registo de envios. Tem um botão para parar o envio (útil nos exercícios de erros) e um intervalo de 10 s para demonstração. QR na tecla **M** da Central.
+- `clinico.html`: o **software clínico**. Planta da UCI 1 com um cartão por cama (nome, número do doente, tempo desde a primeira mensagem, hora da última). Tocar num cartão abre as tendências de HR, SpO₂, NIBP e RR (15 min, 1 h, 4 h ou tudo), a folha de registo minuto a minuto e a última mensagem HL7. Se a Gateway parar, aparece um aviso e as tendências ficam com um buraco. QR na tecla **M** da Central.
+- No M540, toca no nome do doente na barra de cima (ou Menu > Dados do doente) para escrever o nome e o ID. O nome aparece na barra azul da cama na Central e em todos os outros aparelhos.
+- `monitor.html?cama=N`: o telemóvel passa a ser o M540 da cama N. É panorâmico e usa-se com o telemóvel deitado. Teclas: Menu (gerar alarmes), Alarms (pausa de 2 min), Standby, Review (histórico), View 1/2, Code, Discharge e Record.
+- A Central começa vazia e cada monitor aparece quando se liga. Tem histórico de alarmes, som próprio e o botão "Camas de demonstração" para ensaiar sem telemóveis. (`central.html` só reencaminha para `index.html`.)
+- `common.js`: ligação em tempo real, sons de alarme, modelo do doente e curvas.
+- `config.js`: dados do Supabase.
+- `sim.css`: aspeto visual.
+
+## Pôr a funcionar com Supabase (cerca de 10 min)
+1. Cria um projeto novo em supabase.com.
+2. Em **Project Settings → API**, copia o *Project URL* e a chave *anon public* para o `config.js`.
+3. Em **Realtime → Settings**, confirma que o acesso público aos canais está permitido. Não é preciso criar tabelas, porque tudo passa por canais *broadcast*.
+4. Põe a pasta num repositório GitHub e ativa o **GitHub Pages** (Settings → Pages → branch main, pasta raiz).
+5. Abre o endereço do Pages no projetor, carrega em M e pede a cada técnico que leia o código da sua cama.
+
+Sem `config.js` preenchido, funciona em **modo local**: o monitor e a central só comunicam entre separadores do mesmo browser. Serve para ensaiar.
+
+## Notas
+- O som só arranca depois do toque em "Ligar monitor" (regra dos browsers). No iPhone, o interruptor de silêncio pode cortar o som.
+- Os sons seguem os padrões da norma IEC 60601-1-8: 10 pulsos para prioridade alta, 3 para média e 2 para baixa. Não são os sons originais da Dräger.
+- Se um monitor deixar de enviar dados durante 5 s, a central mostra "Sem comunicação". Esta é a base para os exercícios de bloqueio de ligações.
+- O ecrã fica ligado através da Wake Lock API, nos browsers que a suportam.

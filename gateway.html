@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gateway simulada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body class="gwb">
+<section class="start" id="start">
+  <h1>Gateway</h1>
+  <p>A Gateway recolhe os dados de todos os monitores e envia, minuto a minuto, uma mensagem HL7 por cama para o software clínico. Não mostra valores de doentes: só o estado da ligação e o que foi enviado. É uma simulação para formação.</p>
+  <button class="go" id="go">Ligar Gateway</button>
+</section>
+
+<div class="gw" id="app" hidden>
+  <header class="gwh">
+    <span class="t">Infinity Gateway · UCI 1</span>
+    <span class="net" id="net"></span>
+    <span class="clk" id="clock">--:--</span>
+  </header>
+  <main class="gwm">
+    <section class="gwstat">
+      <div class="gwpulse" id="pulse" aria-hidden="true"></div>
+      <div>
+        <b id="state">A enviar</b>
+        <span id="next">Próximo envio em --</span>
+      </div>
+      <button class="sw" id="sw" role="switch" aria-checked="true"><span class="knob"></span><span id="swT">Envio ligado</span></button>
+    </section>
+
+    <section class="gwnums">
+      <div><span>Camas recebidas</span><b id="nIn">0</b></div>
+      <div><span>Mensagens enviadas</span><b id="nOut">0</b></div>
+      <div><span>Último envio</span><b id="last">--:--:--</b></div>
+      <div><span>Intervalo</span>
+        <select id="iv" aria-label="Intervalo de envio">
+          <option value="60000">1 min (real)</option>
+          <option value="10000">10 s (demonstração)</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="gwbeds" aria-label="Camas">
+      <h2>Monitores na rede</h2>
+      <div id="beds"></div>
+    </section>
+
+    <section class="gwlog" aria-label="Registo de envios">
+      <h2>Registo de envios</h2>
+      <ol id="log"><li class="none">Ainda nada enviado.</li></ol>
+    </section>
+  </main>
+  <footer class="acf"><span>Gateway (simulação) · HL7 v2.6 ORU^R01 → software clínico</span><span class="brand">Dräger</span></footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SIM;
+  const STALE = 5000;
+  const pad = n => String(n).padStart(2, '0');
+  const data = {};
+  let on = true, sent = 0, msgId = 0, lastAt = null, nextAt = 0, iv = 60000;
+
+  function setNet(s) {
+    const el = $('net'); el.className = 'net ' + s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+  }
+  const hms = d => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  const ts = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+
+  // Estado de cada cama do ponto de vista da Gateway (sem valores).
+  function bedState(b) {
+    const d = data[b];
+    if (!d) return null;
+    if (Date.now() - d.t >= STALE) return 'Sem comunicação';
+    if (d.discharged) return 'Sem doente';
+    if (d.standby) return 'Standby';
+    return 'ok';
+  }
+
+  // Mensagem HL7 ORU^R01 simplificada: o software clínico mostra-a a pedido.
+  function hl7(d, now) {
+    const obx = [];
+    const add = (code, name, val, unit) => { if (val !== null && val !== undefined) obx.push(`OBX|${obx.length + 1}|NM|${code}^${name}^MDC||${val}|${unit}|||||R|||${ts(now)}`); };
+    add('147842', 'MDC_ECG_HEART_RATE', d.hr, 'bpm');
+    add('150456', 'MDC_PULS_OXIM_SAT_O2', d.spo2, '%');
+    add('151562', 'MDC_RESP_RATE', d.rr, '/min');
+    add('150021', 'MDC_PRESS_BLD_NONINV_SYS', d.sys, 'mmHg');
+    add('150022', 'MDC_PRESS_BLD_NONINV_DIA', d.dia, 'mmHg');
+    add('150023', 'MDC_PRESS_BLD_NONINV_MEAN', d.map, 'mmHg');
+    add('150037', 'MDC_PRESS_BLD_ART_ABP_SYS', d.as, 'mmHg');
+    add('150038', 'MDC_PRESS_BLD_ART_ABP_DIA', d.ad, 'mmHg');
+    add('151708', 'MDC_AWAY_CO2_ET', d.co2, 'mmHg');
+    const name = (d.name || 'Doente ' + pad(d.bed)).replace(/[|^~\\&]/g, ' ');
+    return [
+      `MSH|^~\\&|INFINITY_GW|DRAGER|CLINICO|UCI1|${ts(now)}||ORU^R01|${++msgId}|P|2.6`,
+      `PID|||${(d.pid || '').replace(/[|^~\\&]/g, ' ')}||${name}`,
+      `PV1||I|UCI1^^${pad(d.bed)}`,
+      `OBR|1|||MONITORING|||${ts(now)}`
+    ].concat(obx).join('\r');
+  }
+
+  function sendNow() {
+    const now = new Date();
+    const beds = [];
+    for (let b = 1; b <= 12; b++) {
+      if (bedState(b) !== 'ok') continue;
+      const d = data[b];
+      beds.push({ bed: b, name: d.name || '', pid: d.pid || '', hr: d.hr, spo2: d.spo2, rr: d.rr, sys: d.sys, dia: d.dia, map: d.map, as: d.as, ad: d.ad, co2: d.co2, raw: hl7(d, now) });
+    }
+    lastAt = now;
+    if (beds.length) {
+      S.send({ k: 'hl7', t: now.getTime(), iv, beds });
+      sent += beds.length;
+    }
+    log(now, beds);
+    $('pulse').classList.remove('go'); void $('pulse').offsetWidth; $('pulse').classList.add('go');
+  }
+
+  function log(now, beds) {
+    const ol = $('log');
+    const none = ol.querySelector('.none'); if (none) none.remove();
+    const li = document.createElement('li');
+    const t = document.createElement('span'); t.textContent = hms(now);
+    const b = document.createElement('b');
+    b.textContent = beds.length ? beds.length + (beds.length === 1 ? ' mensagem ORU^R01' : ' mensagens ORU^R01') : 'Nada para enviar';
+    const c = document.createElement('span'); c.className = 'who';
+    c.textContent = beds.length ? 'Camas ' + beds.map(x => x.bed).join(', ') : 'Nenhum monitor ativo';
+    li.append(t, b, c); ol.prepend(li);
+    while (ol.children.length > 30) ol.lastChild.remove();
+  }
+
+  function render() {
+    $('clock').textContent = S.clock(new Date());
+    let n = 0;
+    const box = $('beds'); box.innerHTML = '';
+    for (let b = 1; b <= 12; b++) {
+      const st = bedState(b);
+      const el = document.createElement('span');
+      el.className = 'gwbed ' + (st === null ? 'free' : st === 'ok' ? 'ok' : st === 'Sem comunicação' ? 'lost' : 'idle');
+      el.textContent = 'Cama ' + b;
+      el.title = st === null ? 'Nunca ligada' : st === 'ok' ? 'A receber' : st;
+      if (st === 'ok') n++;
+      box.append(el);
+    }
+    $('nIn').textContent = n;
+    $('nOut').textContent = sent;
+    $('last').textContent = lastAt ? hms(lastAt) : '--:--:--';
+    if (!on) { $('state').textContent = 'Envio parado'; $('next').textContent = 'O software clínico deixa de receber dados.'; return; }
+    $('state').textContent = 'A enviar';
+    const left = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
+    $('next').textContent = 'Próximo envio em ' + (left >= 60 ? '1 min' : left + ' s');
+  }
+
+  function tick() {
+    if (on && Date.now() >= nextAt) { sendNow(); nextAt = Date.now() + iv; }
+    render();
+  }
+
+  function setOn(v) {
+    on = v;
+    $('sw').setAttribute('aria-checked', String(on));
+    $('swT').textContent = on ? 'Envio ligado' : 'Envio parado';
+    document.body.classList.toggle('gwoff', !on);
+    if (on) nextAt = Date.now() + iv;
+    render();
+  }
+  $('sw').onclick = () => setOn(!on);
+  $('iv').onchange = e => { iv = Number(e.target.value); nextAt = Date.now() + iv; render(); };
+
+  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12) data[m.bed] = m; });
+
+  $('go').onclick = () => {
+    S.wake();
+    $('start').hidden = true; $('app').hidden = false;
+    S.connect(setNet);
+    nextAt = Date.now() + iv;
+    render(); setInterval(tick, 500);
+  };
+}
+</script>
+</body>
+</html>
