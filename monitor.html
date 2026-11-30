@@ -118,7 +118,7 @@
   const saveCfg = () => store.set('sim-cfg-' + P.bed, JSON.stringify(cfg));
   const now2 = () => Date.now() + (cfg ? cfg.off : 0); // relógio do monitor
   // Só conta o desvio da hora simulado (cfg.off): os relógios reais dos telemóveis e do portátil podem diferir uns segundos.
-  const supervised = () => Date.now() - lastSupAt < 12000 && Math.abs(cfg ? cfg.off : 0) < 30000;
+  const supervised = () => Date.now() - lastSupAt < 9000 && Math.abs(cfg ? cfg.off : 0) < 30000;
   let docking = 0; // a desencaixar/encaixar no M500
   const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } } };
   function showPat() {
@@ -161,7 +161,7 @@
     else if (cfgTab === 2) body = `
         <label>Network mode<select id="cMode"><option>Automatic</option><option>Manual</option></select></label>
         <label>Enable ICS${onoff('cIcs', cfg.ics)}</label>
-        <p class="chint">Uma alteração de Enable ICS só tem efeito depois de desencaixar e encaixar o M540 no M500.${cfg.ics !== cfg.icsEff ? ' <b class="bad">Pendente: falta novo docking.</b>' : ''}</p>
+        <p class="chint">Off desliga logo o monitor da central. Para voltar a On é preciso guardar e depois desencaixar e encaixar o M540 no M500.${cfg.ics !== cfg.icsEff ? ' <b class="bad">Pendente: falta novo docking.</b>' : ''}</p>
         <label>Offline detection${onoff('cOff', cfg.offdet)}</label>
         <label>Remote control${onoff('cRem', cfg.remote)}</label>`;
     else body = `
@@ -191,7 +191,7 @@
       const set = (k, x) => { if (x !== null) cfg[k] = x; };
       set('ip', g('cIp')); set('mask', g('cMask')); set('gw', g('cGw')); set('label', g('cLabel')); set('unit', g('cUnit')); set('monUnit', g('cMon')); set('monId', g('cMonId'));
       set('mode', g('cMode'));
-      if ($('cIcs')) cfg.ics = $('cIcs').value === '1';
+      if ($('cIcs')) { cfg.ics = $('cIcs').value === '1'; if (!cfg.ics) cfg.icsEff = false; } // Off desliga logo; On só depois de novo docking
       if ($('cOff')) cfg.offdet = $('cOff').value === '1';
       if ($('cRem')) cfg.remote = $('cRem').value === '1';
       if ($('cDup')) cfg.dupchk = $('cDup').value === '1';
@@ -206,7 +206,7 @@
     }
     $('cform').addEventListener('submit', e => {
       e.preventDefault(); save(true);
-      if (cfg.ics !== cfg.icsEff) toast('Enable ICS guardado: desencaixa e encaixa o M540 no M500');
+      if (cfg.ics !== cfg.icsEff) toast('Enable ICS = On guardado: desencaixa e encaixa o M540 no M500');
       closeSheet(); tick();
     });
   }
