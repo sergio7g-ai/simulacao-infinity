@@ -86,7 +86,7 @@
 
   function bedOk(b) {
     const d = data[b];
-    return d && Date.now() - d.t < STALE && !d.discharged && !d.standby && S.visible(d) && exp[b] !== false && (!d.label || d.label === 'Cama ' + pad(b));
+    return d && Date.now() - d.t < 3000 && !d.discharged && !d.standby && S.visible(d) && exp[b] !== false && (!d.label || d.label === 'Cama ' + pad(b));
   }
   // Camas exportadas para o software clínico (mapeamento da Gateway)
   const EXP = 'sim-gw-exp';

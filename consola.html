@@ -96,7 +96,7 @@
   const publish = () => S.send({ k: 'fault', rev: st.rev, f: st.f });
   function change(n, v) {
     if (v) st.f[n] = v; else delete st.f[n];
-    st.rev = Date.now(); save(); publish(); draw();
+    st.rev = Math.max(Date.now(), st.rev + 1); save(); publish(); draw();
   }
 
   const live = () => Object.keys(data).map(Number).filter(b => Date.now() - data[b].t < STALE).sort((a, b) => a - b);
@@ -123,7 +123,7 @@
     $('off' + n).onclick = () => change(n, null);
     $('k' + n).onchange = () => draw();
   });
-  $('resetAll').onclick = () => { st.f = {}; st.rev = Date.now(); save(); publish(); draw(); };
+  $('resetAll').onclick = () => { st.f = {}; st.rev = Math.max(Date.now(), st.rev + 1); save(); publish(); draw(); };
 
   function draw() {
     const beds = live();
