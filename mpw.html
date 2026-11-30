@@ -193,7 +193,7 @@
     if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1);
   });
 
-  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12) data[m.bed] = m; });
+  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12 && S.visible(m)) data[m.bed] = m; });
 
   $('go').onclick = () => {
     S.audio.unlock(); S.wake();

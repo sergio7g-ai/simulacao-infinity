@@ -34,3 +34,18 @@ Sem `config.js` preenchido, funciona em **modo local**: o monitor e a central s�
 
 ## iPhone sem barras do Safari
 No Safari não é possível esconder a barra de endereço por código. Abre o QR, toca em Partilhar > Adicionar ao ecrã principal e abre pelo ícone (ex.: "M540 Cama 3"): a página fica em ecrã inteiro e guarda a cama. O monitor mostra esta dica só no iPhone.
+
+## Consola do formador (erros da parte 3)
+
+Abre `index.html#formador` (ou `consola.html`) num portátil ou telemóvel do formador. Cada cartão ativa e repõe um erro numa cama escolhida, mostra o que a sala deve ver e como se resolve, e marca "Resolvida pela sala ✓" quando a correção chega.
+
+| Erro | Causa | Onde se corrige |
+|---|---|---|
+| 1. Monitor não aparece na central | Unidade errada (UCI 2) | Monitor › Menu › Configuração de rede › Unidade |
+| | IP fora da sub-rede (10.20.2.x) | Monitor › Configuração de rede › Endereço IP 10.20.1.(100+cama) |
+| 2. Sem dados no software clínico | Doente sem ID: o software clínico responde ACK AE (PID-3 em falta) | Monitor › nome do doente › ID |
+| | Cama não exportada | Gateway › "Camas exportadas" |
+| 3. "Não monitorizado pela central" estando na central | NTP errado, monitor 7 min adiantado | Monitor › Configuração de rede › NTP 10.20.0.1 |
+| | Rede bloqueia central → monitor (multicast/IGMP) | Só o formador repõe |
+
+A central envia a cada 2 s uma mensagem de supervisão (`sup`) com as camas que vê e a sua hora; o monitor mostra o aviso técnico se não a recebe ou se a hora dele difere mais de 30 s.

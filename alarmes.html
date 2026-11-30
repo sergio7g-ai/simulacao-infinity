@@ -125,7 +125,7 @@
   $('sw').onclick = () => { S.audio.unlock(); setOn(!on); };
   document.addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey) { S.audio.unlock(); setOn(!on); } });
 
-  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12) data[m.bed] = m; });
+  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12 && S.visible(m)) data[m.bed] = m; });
 
   const embed = new URLSearchParams(location.search).get('embed') === '1';
   function boot() {

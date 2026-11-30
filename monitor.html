@@ -106,6 +106,13 @@
 
   let P = null, snap = null, pausedUntil = 0, standby = false, discharged = false, view = 1, sw = null, code = 0;
   let pname = '', pid = '';
+  // Configuração de rede do monitor (as avarias da consola mexem aqui).
+  const NTP_OK = '10.20.0.1';
+  let cfg = null, lastSupAt = 0, supT = 0, netState = 'espera';
+  const defCfg = b => ({ unit: 'UCI 1', ip: S.NET + (100 + b), ntp: NTP_OK, off: 0 });
+  const saveCfg = () => store.set('sim-cfg-' + P.bed, JSON.stringify(cfg));
+  const now2 = () => Date.now() + (cfg ? cfg.off : 0); // relógio do monitor
+  const supervised = () => Date.now() - lastSupAt < 7000 && Math.abs(now2() - supT) < 30000;
   const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } } };
   function showPat() {
     $('pat').textContent = discharged ? '---' : (pname || 'Doente ' + pad(P.bed));
@@ -128,12 +135,72 @@
     setTimeout(() => $('fName').focus(), 50);
   }
   $('pat').onclick = e => patForm(e.currentTarget, discharged);
+
+  // Configuração de rede (serviço): onde a sala encontra e corrige as avarias.
+  function cfgForm(from) {
+    const gwy = String(cfg.ip).split('.').slice(0, 3).join('.') + '.1';
+    const sup = supervised();
+    openSheet('Configuração de rede (serviço)',
+      `<form class="pform" id="cform">
+        <label>Unidade de cuidados<select id="cUnit"><option>UCI 1</option><option>UCI 2</option><option>Bloco</option></select></label>
+        <label>Endereço IP<input id="cIp" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
+        <label>Máscara de sub-rede<input value="255.255.255.0" disabled></label>
+        <label>Gateway predefinido<input value="${gwy}" disabled></label>
+        <label>Servidor de hora (NTP)<input id="cNtp" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
+        <p class="cstat">Hora do monitor: <b>${new Date(now2()).toLocaleTimeString('pt-PT')}</b><br>
+        Supervisão da central: <b class="${sup ? 'ok' : 'bad'}">${sup ? 'monitorizado' : 'sem supervisão'}</b><br>
+        Rede: <b>${netState === 'ok' || netState === 'local' ? 'ligado' : 'sem ligação'}</b></p>
+        <button class="scen" type="submit" style="justify-content:center;font-weight:700">Guardar</button></form>`, from);
+    $('cUnit').value = cfg.unit; $('cIp').value = cfg.ip; $('cNtp').value = cfg.ntp;
+    $('cform').addEventListener('submit', e => {
+      e.preventDefault();
+      cfg.unit = $('cUnit').value;
+      cfg.ip = $('cIp').value.trim();
+      const ntp = $('cNtp').value.trim();
+      if (ntp !== cfg.ntp) {
+        cfg.ntp = ntp;
+        if (ntp === NTP_OK) { toast('A sincronizar a hora com ' + ntp + '…'); setTimeout(() => { if (cfg.ntp === NTP_OK) { cfg.off = 0; saveCfg(); logEv('low', 'Hora sincronizada (NTP)'); tick(); } }, 2500); }
+        else toast('Servidor de hora ' + ntp + ' não responde');
+      }
+      saveCfg(); setNet(netState); logEv('low', 'Configuração de rede alterada');
+      closeSheet(); tick();
+    });
+  }
+
+  // Avarias enviadas pela consola do formador.
+  function applyFaults(f, prev) {
+    if (!P) return;
+    const b = P.bed;
+    let marks = {};
+    try { marks = JSON.parse(store.get('sim-flt-' + b) || '{}'); } catch (e) { /* vazio */ }
+    [1, 2, 3].forEach(n => {
+      const cur = f[n] && f[n].bed === b ? f[n].cause : null;
+      const key = cur ? cur + '@' + (f[n].at || 0) : null;
+      if (cur && marks[n] !== key) {
+        if (n === 1 && cur === 'unit') cfg.unit = 'UCI 2';
+        if (n === 1 && cur === 'ip') cfg.ip = '10.20.2.' + (100 + b);
+        if (n === 2 && cur === 'pid') { pid = ''; store.set('sim-pid-' + b, ''); showPat(); }
+        if (n === 3 && cur === 'hora') { cfg.ntp = '10.20.0.99'; cfg.off = 7 * 60000 + 23000; }
+        marks[n] = key;
+      } else if (!cur && marks[n]) {
+        const was = marks[n].split('@')[0];
+        if (n === 1) { cfg.unit = 'UCI 1'; cfg.ip = defCfg(b).ip; }
+        if (n === 3 && was === 'hora') { cfg.ntp = NTP_OK; cfg.off = 0; }
+        delete marks[n];
+      }
+    });
+    store.set('sim-flt-' + b, JSON.stringify(marks));
+    saveCfg(); setNet(netState); tick();
+  }
+  S.onFault(applyFaults);
   const events = [];
   const PRIO_COLOR = { high: 'var(--hi)', med: 'var(--md)', low: 'var(--lo)' };
   const ARR = { taqui: 'TACHY', bradi: 'BRADY', asys: 'ASYS' };
   let lastAlarmText = '';
 
   function setNet(s) {
+    netState = s;
+    if (cfg && !String(cfg.ip).startsWith(S.NET)) s = 'erro';
     const el = $('net');
     el.className = 'net ' + s;
     el.title = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
@@ -156,10 +223,11 @@
     if (b) { P.setScen(b.dataset.k); pausedUntil = 0; closeSheet(); tick(); return; }
     if (e.target.id === 'disYes') { discharge(); closeSheet(); }
     if (e.target.id === 'mPat') { const o = opener; closeSheet(); patForm(o, discharged); }
+    if (e.target.id === 'mCfg') { const o = opener; closeSheet(); cfgForm(o); }
   });
 
   $('kMenu').onclick = e => openSheet('Menu · estado do doente',
-    '<button class="scen" id="mPat" style="justify-content:center;font-weight:700">Dados do doente (nome e ID)</button><div class="grid" style="margin-top:8px">' + Object.entries(S.SCEN).map(([k, s]) =>
+    '<div class="grid"><button class="scen" id="mPat" style="justify-content:center;font-weight:700">Dados do doente (nome e ID)</button><button class="scen" id="mCfg" style="justify-content:center;font-weight:700">Configuração de rede (serviço)</button></div><div class="grid" style="margin-top:8px">' + Object.entries(S.SCEN).map(([k, s]) =>
       `<button class="scen" data-k="${k}" aria-pressed="${P.scen === k}"><div><div>${s.label}</div><span>${s.sub}</span></div><i class="dot" style="background:${s.alarm ? PRIO_COLOR[s.alarm.p] : 'var(--ecg)'}"></i></button>`).join('') + '</div>', e.currentTarget);
 
   $('kReview').onclick = e => openSheet('Review · alarmes e eventos',
@@ -223,7 +291,7 @@
   let beatAt = 0;
   function render() {
     const s = snap; if (!s) return;
-    $('clock').textContent = S.clock(new Date());
+    $('clock').textContent = S.clock(new Date(now2()));
     const off = standby;
     $('vHR').textContent = off ? '---' : S.fmt(s.hr);
     $('vARR').textContent = off ? '---' : (ARR[s.scen] || '---');
@@ -247,6 +315,9 @@
       msg.append(sp);
       const pid = s.par === 'hr' ? 'pHR' : s.par === 'spo2' ? 'pSP' : null;
       if (pid) $(pid).classList.add('on', s.alarm.p);
+    } else if (s.inop && !off) {
+      msg.innerHTML = '';
+      const sp = document.createElement('span'); sp.className = 'low'; sp.textContent = s.inop; msg.append(sp);
     } else if (left && !off) {
       msg.innerHTML = `<span class="pause">Alarmes em pausa ${mmss(left)}</span>`;
     } else msg.textContent = '';
@@ -265,16 +336,26 @@
     if (!P) return;
     P.step();
     const left = Math.max(0, Math.ceil((pausedUntil - Date.now()) / 1000));
-    snap = Object.assign(P.snapshot(left), { standby, discharged, code, view, name: discharged ? '' : pname, pid: discharged ? '' : pid });
+    snap = Object.assign(P.snapshot(left), { standby, discharged, code, view, name: discharged ? '' : pname, pid: discharged ? '' : pid,
+      unit: cfg.unit, ip: cfg.ip, ntpOk: cfg.ntp === NTP_OK && cfg.off === 0, sup: supervised() });
+    // Alarme técnico local: o monitor não recebe a supervisão da central.
+    snap.inop = !standby && !snap.sup ? 'Não monitorizado pela central' : '';
     const a = snap.alarm && !standby ? snap.alarm.t : '';
     if (a && a !== lastAlarmText) logEv(snap.alarm.p, a);
     lastAlarmText = a;
-    S.audio.setAlarm(snap.alarm && !left && !standby ? snap.alarm.p : null);
-    S.send(snap);
+    S.audio.setAlarm(snap.alarm && !left && !standby ? snap.alarm.p : snap.inop && !left ? 'low' : null);
+    if (String(cfg.ip).startsWith(S.NET)) S.send(snap); // fora da sub-rede, ninguém recebe
+    else snap.sup = false;
     render();
   }
 
   // Ordens vindas da central ou da consola (ex.: mudar cenário).
+  // Supervisão enviada pela central (a cada 2 s).
+  S.on(m => {
+    if (!P || !m || m.k !== 'sup' || !Array.isArray(m.beds) || !m.beds.includes(P.bed)) return;
+    if (S.fault(3, P.bed) === 'mcast') return; // o switch não deixa chegar o tráfego da central
+    lastSupAt = Date.now(); supT = m.t;
+  });
   S.on(m => {
     if (!P || !m || m.k !== 'cmd' || (m.bed !== P.bed && m.bed !== 'all')) return;
     if (m.act === 'scen') { P.setScen(m.scen); pausedUntil = 0; logEv('low', 'Cenário mudado pelo ACP'); tick(); }
@@ -299,6 +380,8 @@
     P = new S.Patient(bed);
     $('bedLbl').textContent = 'Cama ' + pad(bed);
     pname = store.get('sim-name-' + bed); pid = store.get('sim-pid-' + bed);
+    try { cfg = Object.assign(defCfg(bed), JSON.parse(store.get('sim-cfg-' + bed) || '{}')); } catch (e) { cfg = defCfg(bed); }
+    lastSupAt = Date.now(); supT = now2(); // tempo para a central responder
     showPat();
     document.title = 'M540 · Cama ' + bed;
     history.replaceState(null, '', '?cama=' + bed);
@@ -306,6 +389,7 @@
     setRows();
     sw.api = S.sweep($('cv'), sw.rows, () => standby ? null : snap, 5);
     S.connect(setNet);
+    applyFaults(S.faults(), {});
     tick(); setInterval(tick, 1000); requestAnimationFrame(beat);
   };
 }

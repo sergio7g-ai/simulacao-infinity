@@ -85,6 +85,7 @@
     <svg class="clapps" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
     <nav class="clnav" aria-label="Módulos"><span>Planeamento</span><span>Painel</span><span class="on">Monitorização</span><span>Enfermagem</span></nav>
     <span class="net" id="net"></span>
+    <span class="clrej" id="rej" hidden></span>
     <span class="clsvc">UCI ▾</span>
     <span><b>Formação</b> Técnico Dräger</span>
     <span id="date"></span>
@@ -104,6 +105,7 @@
   const hms = t => hm(t) + ':' + pad(new Date(t).getSeconds());
   const KEEP = 240;
   const STORE = 'sim-clinico';
+  const rej = {}; // camas cujas mensagens foram rejeitadas
   let hist = {}, meta = {}, lastMsg = 0, iv = 60000, cur = 0, filt = 'today', range = 3600000;
 
   try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) { hist = s.hist || {}; meta = s.meta || {}; lastMsg = s.lastMsg || 0; iv = s.iv || iv; } } catch (e) { /* sem armazenamento */ }
@@ -117,8 +119,12 @@
   S.on(m => {
     if (!m || m.k !== 'hl7' || !Array.isArray(m.beds)) return;
     lastMsg = m.t; iv = m.iv || iv;
+    const ae = [];
     m.beds.forEach(x => {
       if (!(x.bed >= 1 && x.bed <= 12)) return;
+      // Sem ID do doente (PID-3) não há a quem associar os dados: rejeita.
+      if (S.fault(2, x.bed) === 'pid' && !x.pid) { ae.push({ id: x.id, why: 'PID-3 (ID do doente) em falta' }); rej[x.bed] = m.t; return; }
+      delete rej[x.bed];
       const h = hist[x.bed] = hist[x.bed] || [];
       // Doente novo na mesma cama (nome ou ID diferente): começa um registo novo.
       const old = meta[x.bed];
@@ -128,8 +134,9 @@
       meta[x.bed] = { name: x.name, pid: x.pid, last: m.t, raw: x.raw };
     });
     // Confirma a receção à Gateway (ACK HL7), como um sistema real.
-    const ids = m.beds.map(x => x.id).filter(Boolean);
-    if (ids.length) S.send({ k: 'ack', ids });
+    const bad = ae.map(x => x.id);
+    const ids = m.beds.map(x => x.id).filter(id => id && !bad.includes(id));
+    if (ids.length || ae.length) S.send({ k: 'ack', ids, ae });
     save(); render();
   });
 
@@ -294,6 +301,9 @@
     $('clock').textContent = S.clock(d);
     $('date').textContent = d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
     renderWarn(); renderList();
+    const rb = Object.keys(rej).filter(b => Date.now() - rej[b] < 3 * iv + 5000).map(b => 'Cama ' + pad(b));
+    $('rej').hidden = !rb.length;
+    $('rej').textContent = rb.length ? 'Mensagens HL7 rejeitadas: ' + rb.join(', ') + ' (sem ID do doente)' : '';
     if (cur) renderView(); else renderMap();
   }
 

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Formador">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Consola do formador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body class="fob">
+<header class="foh">
+  <b>Consola do formador</b>
+  <span class="net" id="net"></span>
+  <button type="button" id="resetAll">Repor tudo</button>
+</header>
+<main class="fo">
+  <section class="fobeds" aria-label="Monitores ligados">
+    <h2>Monitores</h2>
+    <ul id="beds"><li class="none">À espera dos monitores…</li></ul>
+  </section>
+  <div id="cards"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = window.SIM;
+  const pad = n => String(n).padStart(2, '0');
+  const STALE = 5000;
+  const data = {};      // último snapshot de cada monitor
+  let gwOff = null;     // camas que a Gateway não exporta (null = Gateway desligada)
+  let gwAt = 0;
+
+  // Avarias e causas. "auto" diz como a consola sabe que a sala corrigiu.
+  const FAULTS = {
+    1: { t: 'O monitor não aparece na central', causes: {
+      unit: { l: 'Unidade errada (UCI 2)',
+        see: 'A cama desaparece da central (fica "Sem comunicação" e depois some). O monitor continua a medir e mostra "Não monitorizado pela central". A Gateway continua a ver tráfego dele.',
+        fix: 'No monitor: Menu › Configuração de rede › Unidade de cuidados = UCI 1.',
+        ok: d => d && d.unit === 'UCI 1' },
+      ip: { l: 'IP fora da sub-rede (10.20.2.x)',
+        see: 'A cama some da central, o ícone de rede do monitor fica vermelho e na Gateway deixa de haver tráfego UDP vindo desse IP.',
+        fix: 'No monitor: Menu › Configuração de rede › Endereço IP = 10.20.1.(100 + cama). Máscara 255.255.255.0.',
+        ok: (d, b) => d && d.ip === S.NET + (100 + b) } } },
+    2: { t: 'O monitor não envia dados para o software clínico', causes: {
+      pid: { l: 'Doente sem ID (HL7 rejeitado)',
+        see: 'A central mostra tudo normal. No software clínico a cama fica "Sem dados" e a barra de baixo avisa de mensagens rejeitadas. Na Gateway (Wireshark) aparece ACK com MSA|AE e "PID-3 em falta".',
+        fix: 'No monitor: tocar no nome do doente e preencher o ID do doente.',
+        ok: d => d && !!d.pid },
+      map: { l: 'Cama não exportada na Gateway',
+        see: 'A central mostra tudo normal. No software clínico a cama deixa de receber dados. Na Gateway não sai nenhum ORU^R01 para esta cama (filtro: hl7).',
+        fix: 'Na Gateway: botão "Camas exportadas" › voltar a marcar a cama.',
+        ok: (d, b) => gwOff !== null && !gwOff.includes(b) } } },
+    3: { t: 'Alarme "Não monitorizado pela central", mas está na central', causes: {
+      hora: { l: 'Hora dessincronizada (NTP errado)',
+        see: 'A cama aparece normal na central, mas o monitor dá o aviso técnico. A hora no ecrã do monitor está uns 7 minutos à frente da central.',
+        fix: 'No monitor: Menu › Configuração de rede › Servidor de hora (NTP) = 10.20.0.1. A hora acerta em 2 a 3 s.',
+        ok: d => d && d.ntpOk },
+      mcast: { l: 'Rede bloqueia central → monitor',
+        see: 'A cama aparece normal na central, a hora está certa e a configuração do monitor está correta. O monitor envia, mas não recebe a supervisão da central (multicast/IGMP ou firewall num só sentido).',
+        fix: 'É no switch, fora do monitor: pedir à IT para rever IGMP snooping/multicast na VLAN. O formador repõe aqui quando a sala chegar à causa.',
+        ok: null } } }
+  };
+
+  // Estado atual (sobrevive a um recarregamento da página)
+  let st = { rev: 0, f: {} };
+  try { st = JSON.parse(localStorage.getItem('sim-consola') || 'null') || st; } catch (e) { /* vazio */ }
+  const save = () => { try { localStorage.setItem('sim-consola', JSON.stringify(st)); } catch (e) { /* sem armazenamento */ } };
+  const publish = () => S.send({ k: 'fault', rev: st.rev, f: st.f });
+  function change(n, v) {
+    if (v) st.f[n] = v; else delete st.f[n];
+    st.rev = Date.now(); save(); publish(); draw();
+  }
+
+  const live = () => Object.keys(data).map(Number).filter(b => Date.now() - data[b].t < STALE).sort((a, b) => a - b);
+
+  // Cartões
+  $('cards').innerHTML = [1, 2, 3].map(n => `
+    <section class="focard" id="c${n}">
+      <header><span class="fon">${n}</span><h2>${FAULTS[n].t}</h2><span class="fost" id="st${n}"></span></header>
+      <div class="foctl">
+        <label>Cama<select id="b${n}"></select></label>
+        <label>Causa<select id="k${n}">${Object.entries(FAULTS[n].causes).map(([k, c]) => `<option value="${k}">${c.l}</option>`).join('')}</select></label>
+        <button type="button" class="foon" id="on${n}">Ativar</button>
+        <button type="button" class="fooff" id="off${n}">Repor</button>
+      </div>
+      <dl><dt>O que a sala vê</dt><dd id="see${n}"></dd><dt>Como se resolve</dt><dd id="fix${n}"></dd></dl>
+    </section>`).join('');
+
+  [1, 2, 3].forEach(n => {
+    $('on' + n).onclick = () => {
+      const bed = Number($('b' + n).value);
+      if (!bed) return;
+      change(n, { bed, cause: $('k' + n).value, at: Date.now() });
+    };
+    $('off' + n).onclick = () => change(n, null);
+    $('k' + n).onchange = () => draw();
+  });
+  $('resetAll').onclick = () => { st.f = {}; st.rev = Date.now(); save(); publish(); draw(); };
+
+  function draw() {
+    const beds = live();
+    // Lista de monitores
+    $('beds').innerHTML = beds.length ? beds.map(b => {
+      const d = data[b];
+      const tags = [];
+      if (!S.visible(d)) tags.push('<em class="bad">fora da central</em>');
+      if (!d.pid && !d.discharged) tags.push('<em class="warn">sem ID</em>');
+      if (d.ntpOk === false) tags.push('<em class="warn">hora errada</em>');
+      if (d.sup === false && !d.standby) tags.push('<em class="bad">sem supervisão</em>');
+      if (gwOff && gwOff.includes(b)) tags.push('<em class="warn">não exportada</em>');
+      return `<li><b>Cama ${pad(b)}</b><span>${d.unit || '—'} · ${d.ip || '—'}</span>${tags.join('') || '<em class="ok">ok</em>'}</li>`;
+    }).join('') : '<li class="none">À espera dos monitores…</li>';
+
+    [1, 2, 3].forEach(n => {
+      const cur = st.f[n];
+      const sel = $('b' + n), keep = cur ? cur.bed : Number(sel.value);
+      const opts = Array.from(new Set(beds.concat(cur ? [cur.bed] : []))).sort((a, b) => a - b);
+      const html = opts.map(b => `<option value="${b}">Cama ${pad(b)}</option>`).join('') || '<option value="">Sem monitores</option>';
+      if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; }
+      if (opts.includes(keep)) sel.value = String(keep);
+      if (cur) $('k' + n).value = cur.cause;
+      sel.disabled = !!cur; $('k' + n).disabled = !!cur;
+      $('on' + n).disabled = !!cur || !opts.length; $('off' + n).disabled = !cur;
+      const c = FAULTS[n].causes[$('k' + n).value];
+      $('see' + n).textContent = c.see; $('fix' + n).textContent = c.fix;
+      const el = $('st' + n), card = $('c' + n);
+      let s = 'off', txt = 'Inativa';
+      if (cur) {
+        const d = data[cur.bed];
+        const fresh = d && Date.now() - d.t < STALE;
+        const done = c.ok && c.ok(fresh ? d : (cur.cause === 'map' ? {} : null), cur.bed);
+        const mins = Math.floor((Date.now() - cur.at) / 60000);
+        if (done) { s = 'done'; txt = 'Resolvida pela sala ✓'; }
+        else { s = 'on'; txt = `Ativa · Cama ${pad(cur.bed)} · há ${mins} min`; }
+      }
+      el.textContent = txt; card.dataset.s = s;
+    });
+  }
+
+  S.on(m => {
+    if (!m) return;
+    if (m.k === 'v' && m.bed >= 1 && m.bed <= 12) data[m.bed] = m;
+    else if (m.k === 'gwcfg' && Array.isArray(m.off)) { gwOff = m.off.map(Number); gwAt = Date.now(); }
+  });
+  function setNet(s) {
+    const el = $('net'); el.className = 'net ' + s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+  }
+  S.connect(setNet);
+  publish(); draw();
+  setInterval(() => { if (gwAt && Date.now() - gwAt > 6000) gwOff = null; publish(); draw(); }, 2000);
+}
+</script>
+</body>
+</html>

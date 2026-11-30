@@ -519,3 +519,49 @@ body.wsoff .wsstate{color:#c0261e}
 @keyframes wsp{0%{box-shadow:0 0 0 0 rgba(31,154,69,.7)}100%{box-shadow:0 0 0 7px rgba(31,154,69,0)}}
 body.wsoff .wsstat .dot{background:#a0a8b5}
 @media (max-width:760px){.wsmenu span{display:none}.wslist td:nth-child(2),.wslist th:nth-child(2),.wslist .len{display:none}.wstool .chk{display:none}}
+
+/* ---------- Configuração de rede do monitor ---------- */
+.pform select{font:inherit;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid #3a4558;background:#0f1520;color:var(--ink)}
+.pform input:disabled{opacity:.6}
+.cstat{margin:2px 0 0;padding:10px 12px;border-radius:8px;background:#0f1520;border:1px solid #2a3344;font-size:14px;line-height:1.6;color:#c3cad6}
+.cstat b{color:var(--ink)}.cstat .ok{color:var(--ecg)}.cstat .bad{color:#ff8a8a}
+
+/* ---------- Gateway: camas exportadas ---------- */
+.wsexp{position:relative}
+.wstool .wsexp button{width:auto;height:26px;padding:0 10px;border:1px solid #c4c4c4;background:#fff;color:#1d2a44;font:12px Roboto,Arial,sans-serif;cursor:pointer}
+.wspop{position:absolute;z-index:20;top:30px;left:0;width:260px;padding:10px;background:#fff;border:1px solid #bdbdbd;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:12px;color:#1d2a44}
+.wspop[hidden]{display:none}
+.wspop b{display:block;margin-bottom:6px}
+.wspop span{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.wspop label{display:flex;align-items:center;gap:6px}
+.clrej{color:#ffb3b3;font-weight:700}
+
+/* ---------- Consola do formador ---------- */
+body.fob{background:#11151c;color:#e8ecf2;font-family:Roboto,Arial,sans-serif;overflow:auto;height:auto;min-height:100%}
+.foh{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:#1b2230;border-bottom:1px solid #2c3546}
+.foh b{font-size:17px;margin-right:auto}
+.foh .net{font-size:12px;color:#8d97a5}.foh .net.ok{color:#3fe36b}.foh .net.erro{color:#ff8a8a}.foh .net.local{color:#f6d70a}
+.foh button,.foctl button{font:inherit;font-size:14px;font-weight:700;padding:9px 14px;border-radius:8px;border:0;cursor:pointer}
+.foh button{background:#3a4558;color:#fff}
+.fo{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.fobeds h2,.focard h2{font-size:15px;margin:0}
+.fobeds ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.fobeds li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;background:#1b2230;border:1px solid #2c3546;font-size:13px}
+.fobeds li span{color:#8d97a5}
+.fobeds li.none{color:#8d97a5;background:none;border:0;padding:0}
+.fobeds em{font-style:normal;font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px}
+.fobeds em.ok{background:#173d24;color:#7ff0a0}.fobeds em.warn{background:#4a3e0a;color:#ffe680}.fobeds em.bad{background:#4a1518;color:#ffb3b3}
+.focard{padding:14px 16px;border-radius:12px;background:#1b2230;border:1px solid #2c3546;border-left:5px solid #3a4558}
+.focard[data-s="on"]{border-left-color:#e3232c}.focard[data-s="done"]{border-left-color:#3fe36b}
+.focard header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fon{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#3a4558;font-weight:700}
+.fost{margin-left:auto;font-size:13px;color:#8d97a5}
+.focard[data-s="on"] .fost{color:#ff8a8a;font-weight:700}.focard[data-s="done"] .fost{color:#3fe36b;font-weight:700}
+.foctl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:12px 0 4px}
+.foctl label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#8d97a5}
+.foctl select{font:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:1px solid #3a4558;background:#0f1520;color:#e8ecf2;min-width:120px}
+.foon{background:#e3232c;color:#fff}.fooff{background:#2d7a46;color:#fff}
+.foctl button:disabled,.foctl select:disabled{opacity:.4;cursor:default}
+.focard dl{margin:10px 0 0;display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:14px;line-height:1.4}
+.focard dt{color:#8d97a5}.focard dd{margin:0}
+@media (max-width:600px){.focard dl{grid-template-columns:1fr}.focard dd{margin-bottom:6px}}

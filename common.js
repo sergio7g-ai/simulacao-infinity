@@ -221,8 +221,24 @@
   // Nome do doente como aparece nos ecrãs (o M540 é que o define).
   const patName = d => !d ? '' : d.discharged ? '---' : (d.name || 'Doente ' + String(d.bed).padStart(2, '0'));
 
+  /* ---------- Avarias da consola do formador ---------- */
+  // A consola envia {k:'fault', rev, f:{1:{bed,cause},2:…,3:…}}; cada aparelho guarda o último estado.
+  let faults = { rev: -1, f: {} };
+  const faultCbs = [];
+  handlers.push(m => {
+    if (!m || m.k !== 'fault' || m.rev === faults.rev) return;
+    const prev = faults.f;
+    faults = { rev: m.rev, f: m.f || {} };
+    faultCbs.forEach(cb => { try { cb(faults.f, prev); } catch (e) { console.error(e); } });
+  });
+  const fault = (n, bed) => { const x = faults.f[n]; return x && (bed === undefined || x.bed === bed) ? x.cause : null; };
+  // A Central (e quem depende dela) só vê monitores da UCI 1 e da sub-rede certa.
+  const NET = '10.20.1.';
+  const visible = m => !m.ip || (m.unit === 'UCI 1' && String(m.ip).startsWith(NET));
+
   window.SIM = {
     BEDS, SCEN, Patient, ROWS, sweep, connect, wake, clock, fmt, patName,
+    fault, faults: () => faults.f, onFault: cb => faultCbs.push(cb), visible, NET,
     on: h => handlers.push(h),
     acActive, ownsAlarmSound: () => { respectAc = false; },
     send: m => sendFn(m),

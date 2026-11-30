@@ -72,6 +72,7 @@
     if (location.hash === '#alarmes') { location.replace('alarmes.html'); return; }
     if (location.hash === '#gw') { location.replace('gateway.html'); return; }
     if (location.hash === '#clin') { location.replace('clinico.html'); return; }
+    if (location.hash === '#formador') { location.replace('consola.html'); return; }
     const m = /^#(cama|acp)-(\d{1,2})$/.exec(location.hash);
     if (m) location.replace((m[1] === 'acp' ? 'acp.html' : 'monitor.html') + '?cama=' + m[2]);
   };
@@ -239,6 +240,7 @@
 
   function receive(m) {
     if (!m || m.k !== 'v' || !(m.bed >= 1 && m.bed <= 12)) return;
+    if (!S.visible(m)) return; // outra unidade ou outra sub-rede: a central não o vê
     data[m.bed] = m;
     activate(m.bed);
   }
@@ -287,6 +289,12 @@
     S.audio.setAlarm(soundOn && !silLeft ? top : null);
   }
   setInterval(render, 500);
+  // Supervisão: a central diz a cada monitor que o está a vigiar (com a sua hora).
+  setInterval(() => {
+    const now = Date.now();
+    const beds = Object.keys(active).map(Number).filter(b => data[b] && now - data[b].t < STALE);
+    S.send({ k: 'sup', beds, t: now });
+  }, 2000);
 
   $('snd').onclick = () => {
     soundOn = !soundOn;
