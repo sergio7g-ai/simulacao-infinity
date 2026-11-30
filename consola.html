@@ -21,7 +21,7 @@
   <button type="button" id="resetAll">Repor tudo</button>
 </header>
 <main class="fo">
-  <section class="fobeds" aria-label="Monitores ligados">
+  <section class="fobeds" aria-label="Monitores conectados">
     <h2>Monitores</h2>
     <ul id="beds"><li class="none">À espera dos monitores…</li></ul>
   </section>
@@ -37,7 +37,7 @@
   const pad = n => String(n).padStart(2, '0');
   const STALE = 5000;
   const data = {};      // último snapshot de cada monitor
-  let gwOff = null;     // camas que a Gateway não exporta (null = Gateway desligada)
+  let gwOff = null;     // camas que a Gateway não exporta (null = Gateway desconectada)
   let gwAt = 0;
 
   // Avarias e causas. "auto" diz como a consola sabe que a sala corrigiu.
@@ -176,7 +176,7 @@
   });
   function setNet(s) {
     const el = $('net'); el.className = 'net ' + s;
-    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A conectar' }[s] || s;
   }
   S.connect(setNet);
   publish(); draw();

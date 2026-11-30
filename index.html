@@ -18,26 +18,26 @@
 <header class="cbar">
   <span>UCI 1</span>
   <span class="clk" id="clock">--:--</span>
-  <span class="r"><span id="count">0 de 12 camas ligadas</span></span>
+  <span class="r"><span id="count">0 de 12 camas conectadas</span></span>
 </header>
 <main class="cmain">
   <section class="col" id="colL" aria-label="Camas 1 a 6"></section>
   <section class="col" id="colR" aria-label="Camas 7 a 12"></section>
   <nav class="side" aria-label="Comandos da central">
-    <button id="kM" aria-haspopup="dialog" title="Tecla M">Ligar monitores (M)</button>
+    <button id="kM" aria-haspopup="dialog" title="Tecla M">Conectar monitores (M)</button>
     <button id="kP" aria-haspopup="dialog" title="Tecla P">Patient Watch (P)</button>
     <button id="kA" title="Tecla A">Central de alarmes (A)</button>
     <button id="kS" aria-haspopup="dialog" title="Tecla S">Configuração de sistema (S)</button>
     <button id="snd" aria-pressed="false">Som da central</button>
     <button id="sil" aria-pressed="false">Silenciar 2 min</button>
-    <button id="clear" hidden>Remover sem ligação</button>
+    <button id="clear" hidden>Remover desconectados</button>
     <button id="demo" aria-pressed="false">Demonstração</button>
     <button id="kI" title="Tecla I">Parte 1: IA (I)</button>
-    <span class="net" id="net">a ligar</span>
+    <span class="net" id="net">a conectar</span>
   </nav>
   <div class="waiting" id="empty">
     <h1>À espera de monitores</h1>
-    <p>Carrega na tecla <kbd>M</kbd> para mostrar os códigos. Cada técnico lê o da sua cama e o monitor aparece aqui assim que se liga à rede.</p>
+    <p>Carrega na tecla <kbd>M</kbd> para mostrar os códigos. Cada técnico lê o da sua cama e o monitor aparece aqui assim que se conecta à rede.</p>
     <p class="sm" id="modeNote"></p>
   </div>
 </main>
@@ -48,8 +48,8 @@
 
 <div class="qrov" id="qrov" hidden role="dialog" aria-modal="true" aria-labelledby="qrT">
   <div class="qrhead">
-    <h2 id="qrT">Ligar monitores</h2>
-    <p>Lê o código da tua cama com a câmara do telemóvel, deita o telemóvel e toca em "Ligar monitor".</p>
+    <h2 id="qrT">Conectar monitores</h2>
+    <p>Lê o código da tua cama com a câmara do telemóvel, deita o telemóvel e toca em "Conectar monitor".</p>
     <button id="qrClose">Fechar (M ou Esc)</button>
   </div>
   <div class="qrs" id="qrs"></div>
@@ -57,8 +57,8 @@
 
 <div class="qrov" id="pov" hidden role="dialog" aria-modal="true" aria-labelledby="pT">
   <div class="qrhead">
-    <h2 id="pT">Ligar o Mobile Patient Watch</h2>
-    <p>Lê o código com o telemóvel ou o tablet. Vês todas as camas, com os alarmes, mas não os podes pausar nem desligar daí.</p>
+    <h2 id="pT">Conectar o Mobile Patient Watch</h2>
+    <p>Lê o código com o telemóvel ou o tablet. Vês todas as camas, com os alarmes, mas não os podes pausar nem silenciar daí.</p>
     <button id="pClose">Fechar (P ou Esc)</button>
   </div>
   <a class="qr pbig" id="pLink" href="mpw.html" target="_blank" rel="noopener"><div class="box" id="pBox"></div><b>Mobile Patient Watch</b></a>
@@ -114,7 +114,7 @@
   const pad = n => String(n).padStart(2, '0');
   const mmss = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
   const data = {};    // última mensagem de cada cama
-  const active = {};  // camas que já se ligaram
+  const active = {};  // camas que já se conectaram
   let soundOn = false, silUntil = 0, demo = null;
 
   /* 12 lugares fixos: camas 1 a 6 à esquerda, 7 a 12 à direita */
@@ -175,7 +175,7 @@
       try { new QRCode(box, { text: qrUrl(i), width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); }
       catch (e) { box.textContent = 'QR indisponível'; }
     }
-    // ACP ligados ao M540 das camas 1 e 2.
+    // ACP conectados ao M540 das camas 1 e 2.
     [1, 2].forEach(i => {
       const url = pub.split('#')[0] + '#acp-' + i;
       const a = document.createElement('a');
@@ -263,7 +263,7 @@
   function setNet(s) {
     const el = $('net');
     el.className = 'net ' + s;
-    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A conectar' }[s] || s;
   }
 
   function receive(m) {
@@ -308,7 +308,7 @@
       if (alarm && !paused && RANK[alarm.p] && (!top || RANK[alarm.p] > RANK[top])) top = alarm.p;
     });
     $('empty').hidden = n > 0;
-    $('count').textContent = `${n - lost} de 12 camas ligadas`;
+    $('count').textContent = `${n - lost} de 12 camas conectadas`;
     $('clear').hidden = lost === 0;
     if (!$('qrov').hidden) markConnected();
     const silLeft = Math.max(0, Math.ceil((silUntil - now) / 1000));
@@ -328,7 +328,7 @@
     soundOn = !soundOn;
     if (soundOn) S.audio.unlock();
     $('snd').setAttribute('aria-pressed', String(soundOn));
-    $('snd').textContent = soundOn ? 'Som ligado' : 'Som da central';
+    $('snd').textContent = soundOn ? 'Som ativo' : 'Som da central';
     render();
   };
   $('sil').onclick = () => {
@@ -345,7 +345,7 @@
     render();
   };
 
-  // Demonstração: as camas ligam-se uma a uma, para ensaiar sem telemóveis.
+  // Demonstração: as camas conectam-se uma a uma, para ensaiar sem telemóveis.
   $('demo').onclick = () => {
     if (demo) { clearInterval(demo); demo = null; $('demo').setAttribute('aria-pressed', 'false'); return; }
     const pts = {};
@@ -364,7 +364,7 @@
   };
 
   const cloud = !!(window.SIM_CONFIG && SIM_CONFIG.supabaseUrl && SIM_CONFIG.supabaseAnonKey);
-  $('modeNote').textContent = cloud ? 'Ligação em tempo real via Supabase.' : 'Modo local: sem Supabase configurado, só aparecem monitores abertos noutros separadores deste mesmo browser.';
+  $('modeNote').textContent = cloud ? 'Conexão em tempo real via Supabase.' : 'Modo local: sem Supabase configurado, só aparecem monitores abertos noutros separadores deste mesmo browser.';
   S.connect(setNet);
   render();
 }

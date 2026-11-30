@@ -22,8 +22,8 @@
   <p class="tip iostip" hidden><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="12" y="16" width="20" height="22" rx="3" fill="none" stroke="#3fe36b" stroke-width="2.5"/><path d="M22 26V5m-6 6 6-6 6 6" fill="none" stroke="#3fe36b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>No iPhone, para tirar as barras do Safari: toca em <b>Partilhar</b>, depois em <b>Adicionar ao ecrã principal</b>, e abre pelo ícone novo. Fica em ecrã inteiro.</span></p>
   <p class="tip"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="4" y="12" width="36" height="20" rx="3" fill="none" stroke="#3fe36b" stroke-width="2.5"/><circle cx="35" cy="22" r="1.8" fill="#3fe36b"/></svg>Usa o telemóvel deitado, na horizontal, como o monitor.</p>
   <label for="bedSel">Cama <select id="bedSel"></select></label>
-  <button class="go" id="go">Ligar monitor</button>
-  <p>O toque ativa o som dos alarmes. Tira o telemóvel do modo silencioso e deixa o ecrã ligado.</p>
+  <button class="go" id="go">Conectar monitor</button>
+  <p>O toque ativa o som dos alarmes. Tira o telemóvel do modo silencioso e deixa o ecrã sempre aceso.</p>
 </section>
 
 <div class="dev" id="dev" hidden>
@@ -102,7 +102,7 @@
   const mmss = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
   for (let i = 1; i <= S.BEDS; i++) sel.insertAdjacentHTML('beforeend', `<option value="${i}">Cama ${i}</option>`);
   const qb = parseInt(q.get('cama'), 10);
-  if (qb >= 1 && qb <= S.BEDS) { sel.value = String(qb); $('go').textContent = 'Ligar monitor da Cama ' + qb; }
+  if (qb >= 1 && qb <= S.BEDS) { sel.value = String(qb); $('go').textContent = 'Conectar monitor da Cama ' + qb; }
 
   let P = null, snap = null, pausedUntil = 0, standby = false, discharged = false, view = 1, sw = null, code = 0;
   let pname = '', pid = '';
@@ -161,7 +161,7 @@
     else if (cfgTab === 2) body = `
         <label>Network mode<select id="cMode"><option>Automatic</option><option>Manual</option></select></label>
         <label>Enable ICS${onoff('cIcs', cfg.ics)}</label>
-        <p class="chint">Off desliga logo o monitor da central. Para voltar a On é preciso guardar e depois desencaixar e encaixar o M540 no M500.${cfg.ics !== cfg.icsEff ? ' <b class="bad">Pendente: falta novo docking.</b>' : ''}</p>
+        <p class="chint">Off desconecta logo o monitor da central. Para voltar a On é preciso guardar e depois desencaixar e encaixar o M540 no M500.${cfg.ics !== cfg.icsEff ? ' <b class="bad">Pendente: falta novo docking.</b>' : ''}</p>
         <label>Offline detection${onoff('cOff', cfg.offdet)}</label>
         <label>Remote control${onoff('cRem', cfg.remote)}</label>`;
     else body = `
@@ -172,8 +172,8 @@
     openSheet('System Setup › Service › Network Setup',
       `<div class="ctabs">${tabs}</div><form class="pform" id="cform">${body}
         <p class="cstat">Hora do monitor: <b>${new Date(now2()).toLocaleTimeString('pt-PT')}</b><br>
-        Ligação à central (ICS): <b class="${sup ? 'ok' : 'bad'}">${sup ? 'monitorizado' : 'offline'}</b><br>
-        Rede: <b>${docking ? 'a encaixar…' : ipIn() ? 'ligado' : 'sem ligação'}</b></p>
+        Conexão à central (ICS): <b class="${sup ? 'ok' : 'bad'}">${sup ? 'monitorizado' : 'offline'}</b><br>
+        Rede: <b>${docking ? 'a encaixar…' : ipIn() ? 'conectado' : 'desconectado'}</b></p>
         <button class="scen" type="submit" style="justify-content:center;font-weight:700">Guardar</button>
         <button class="scen" type="button" id="cDock" style="justify-content:center">Desencaixar e encaixar no M500</button></form>`, from);
     const v = (id, x) => { const e = $(id); if (e) e.value = x; };
@@ -191,7 +191,7 @@
       const set = (k, x) => { if (x !== null) cfg[k] = x; };
       set('ip', g('cIp')); set('mask', g('cMask')); set('gw', g('cGw')); set('label', g('cLabel')); set('unit', g('cUnit')); set('monUnit', g('cMon')); set('monId', g('cMonId'));
       set('mode', g('cMode'));
-      if ($('cIcs')) { cfg.ics = $('cIcs').value === '1'; if (!cfg.ics) cfg.icsEff = false; } // Off desliga logo; On só depois de novo docking
+      if ($('cIcs')) { cfg.ics = $('cIcs').value === '1'; if (!cfg.ics) cfg.icsEff = false; } // Off desconecta logo; On só depois de novo docking
       if ($('cOff')) cfg.offdet = $('cOff').value === '1';
       if ($('cRem')) cfg.remote = $('cRem').value === '1';
       if ($('cDup')) cfg.dupchk = $('cDup').value === '1';
@@ -210,7 +210,7 @@
       closeSheet(); tick();
     });
   }
-  // Novo docking no M500: aplica Enable ICS e volta a ligar à rede.
+  // Novo docking no M500: aplica Enable ICS e volta a conectar à rede.
   function redock() {
     docking = Date.now(); toast('M540 desencaixado do M500…'); setNet(netState); tick();
     setTimeout(() => { cfg.icsEff = cfg.ics; docking = 0; saveCfg(); lastSupAt = Date.now(); logEv('low', 'M540 encaixado no M500'); toast('M540 encaixado no M500'); setNet(netState); tick(); }, 3000);
@@ -260,7 +260,7 @@
     if (cfg && (!ipIn() || docking)) s = 'erro';
     const el = $('net');
     el.className = 'net ' + s;
-    el.title = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+    el.title = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A conectar' }[s] || s;
   }
   let toastT = 0;
   function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); }
@@ -399,7 +399,7 @@
     snap = Object.assign(P.snapshot(left), { standby, discharged, code, view, name: discharged ? '' : pname, pid: discharged ? '' : pid,
       unit: cfg.unit, ip: cfg.ip, label: cfg.label, mode: cfg.mode, ics: cfg.icsEff, offdet: cfg.offdet, ntpOk: cfg.ntp === NTP_OK && cfg.off === 0, sup: supervised() });
     // Alarme técnico local: o monitor não recebe a supervisão da central.
-    // Com Offline detection = Off o aviso fica escondido, mas a ligação continua em falta.
+    // Com Offline detection = Off o aviso fica escondido, mas continua desconectado da central.
     snap.inop = !standby && !snap.sup && cfg.offdet ? 'Não monitorizado pela central' : '';
     const a = snap.alarm && !standby ? snap.alarm.t : '';
     if (a && a !== lastAlarmText) logEv(snap.alarm.p, a);

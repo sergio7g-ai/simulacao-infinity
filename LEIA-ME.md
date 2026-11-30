@@ -3,16 +3,16 @@
 Simulação para formação de técnicos. Não é software Dräger nem um equipamento real.
 
 ## Ficheiros
-- `index.html`: a **Central**, que é o painel principal e se projeta. A tecla **M** (ou o botão "Ligar monitores") mostra os QR codes das camas 1 a 12; volta a carregar em M ou em Esc para fechar. As camas já ligadas aparecem marcadas.
-- `acp.html?cama=N`: o **ACP** ligado ao M540 da cama N. Os QR codes para o ACP da cama 1 e da cama 2 aparecem também com a tecla M. O botão Alarms do ACP gera alarmes no M540, e Audio pause, Standby e Start NIBP atuam no monitor. O que se faz no M540 aparece logo no ACP.
+- `index.html`: a **Central**, que é o painel principal e se projeta. A tecla **M** (ou o botão "Conectar monitores") mostra os QR codes das camas 1 a 12; volta a carregar em M ou em Esc para fechar. As camas já conectadas aparecem marcadas.
+- `acp.html?cama=N`: o **ACP** conectado ao M540 da cama N. Os QR codes para o ACP da cama 1 e da cama 2 aparecem também com a tecla M. O botão Alarms do ACP gera alarmes no M540, e Audio pause, Standby e Start NIBP atuam no monitor. O que se faz no M540 aparece logo no ACP.
 - `mpw.html`: o **Mobile Patient Watch**. A tecla **P** na Central mostra o QR. A vista geral mostra só os parâmetros de todas as camas; ao tocar numa cama vês as curvas e os valores, e mudas de cama com ‹ ›, com as setas do teclado ou deslizando o dedo. Os alarmes tocam, mas não se pausam nem desligam a partir daqui.
-- `alarmes.html`: a **central de alarmes**. A tecla **A** na Central abre-a no mesmo ecrã, e voltar a carregar em A regressa à Central principal (ela continua a funcionar escondida). Começa desligada. Ligada, é a única que toca, e os M540, os ACP, o Patient Watch e a Central ficam só com sinais visuais, com o aviso "Som na central de alarmes". Desligada (botão ou tecla L), ou se perder a ligação durante 4 s, o som volta a cada aparelho.
+- `alarmes.html`: a **central de alarmes**. A tecla **A** na Central abre-a no mesmo ecrã, e voltar a carregar em A regressa à Central principal (ela continua a funcionar escondida). Começa desativada. Ativa, é a única que toca, e os M540, os ACP, o Patient Watch e a Central ficam só com sinais visuais, com o aviso "Som na central de alarmes". Desativada (botão ou tecla L), ou se ficar desconectada durante 4 s, o som volta a cada aparelho.
 - `gateway.html`: a **Gateway**, com aspeto de captura de rede. Mostra os pacotes que passam: o tráfego UDP dos monitores (protocolo proprietário, ilegível), as mensagens HL7 ORU^R01 enviadas ao software clínico e os ACK que ele devolve. Ao clicar num pacote vês as camadas (Ethernet, IP, TCP, MLLP, segmentos HL7) e os bytes em hexadecimal. Se o software clínico não responder, aparecem retransmissões a vermelho e depois o pacote é dado como perdido. Tem filtro (hl7, udp, tcp, ip.addr==…), botões para iniciar e parar o envio e um intervalo de 10 s para demonstração. QR na tecla **M** da Central.
 - `clinico.html`: o **software clínico**. Planta da UCI 1 com um cartão por cama (nome, número do doente, tempo desde a primeira mensagem, hora da última). Tocar num cartão abre as tendências de HR, SpO₂, NIBP e RR (15 min, 1 h, 4 h ou tudo), a folha de registo minuto a minuto e a última mensagem HL7. Se a Gateway parar, aparece um aviso e as tendências ficam com um buraco. QR na tecla **M** da Central.
 - No M540, toca no nome do doente na barra de cima (ou Menu > Dados do doente) para escrever o nome e o ID. O nome aparece na barra azul da cama na Central e em todos os outros aparelhos.
 - `monitor.html?cama=N`: o telemóvel passa a ser o M540 da cama N. É panorâmico e usa-se com o telemóvel deitado. Teclas: Menu (gerar alarmes), Alarms (pausa de 2 min), Standby, Review (histórico), View 1/2, Code, Discharge e Record.
 - A Central começa vazia e cada monitor aparece quando se liga. Tem histórico de alarmes, som próprio e o botão "Camas de demonstração" para ensaiar sem telemóveis. (`central.html` só reencaminha para `index.html`.)
-- `common.js`: ligação em tempo real, sons de alarme, modelo do doente e curvas.
+- `common.js`: conexão em tempo real, sons de alarme, modelo do doente e curvas.
 - `config.js`: dados do Supabase.
 - `sim.css`: aspeto visual.
 
@@ -26,10 +26,10 @@ Simulação para formação de técnicos. Não é software Dräger nem um equipa
 Sem `config.js` preenchido, funciona em **modo local**: o monitor e a central só comunicam entre separadores do mesmo browser. Serve para ensaiar.
 
 ## Notas
-- O som só arranca depois do toque em "Ligar monitor" (regra dos browsers). No iPhone, o interruptor de silêncio pode cortar o som.
+- O som só arranca depois do toque em "Conectar monitor" (regra dos browsers). No iPhone, o interruptor de silêncio pode cortar o som.
 - Os sons seguem os padrões da norma IEC 60601-1-8: 10 pulsos para prioridade alta, 3 para média e 2 para baixa. Não são os sons originais da Dräger.
 - Se um monitor deixar de enviar dados durante 5 s, a central mostra "Sem comunicação". Esta é a base para os exercícios de bloqueio de ligações.
-- O ecrã fica ligado através da Wake Lock API, nos browsers que a suportam.
+- O ecrã fica aceso através da Wake Lock API, nos browsers que a suportam.
 
 
 ## iPhone sem barras do Safari
@@ -65,4 +65,4 @@ Enable ICS: Off tira o monitor da central logo ao guardar. On só tem efeito dep
 
 ## Parte 1: IA na Dräger (ia.html)
 
-Apresentação de 16 cenas, no layout dos Global Services: IA na Dräger (myAI Days 2026) e porque é que os equipamentos ligados contam. Avança com clique, setas, Espaço ou deslizar; escala para encher o ecrã. A última cena abre a Central; na Central, a tecla I (ou o botão "Parte 1: IA") abre a apresentação.
+Apresentação de 16 cenas, no layout dos Global Services: IA na Dräger (myAI Days 2026) e porque é que os equipamentos conectados contam. Avança com clique, setas, Espaço ou deslizar; escala para encher o ecrã. A última cena abre a Central; na Central, a tecla I (ou o botão "Parte 1: IA") abre a apresentação.

@@ -18,9 +18,9 @@
 <body class="mpwb">
 <section class="start" id="start">
   <h1>Mobile Patient Watch</h1>
-  <p>Vês todas as camas da unidade, como na Central, a partir do telemóvel ou do tablet. Os alarmes tocam aqui, mas não se podem pausar nem desligar a partir do Patient Watch. É uma simulação para formação.</p>
+  <p>Vês todas as camas da unidade, como na Central, a partir do telemóvel ou do tablet. Os alarmes tocam aqui, mas não se podem pausar nem silenciar a partir do Patient Watch. É uma simulação para formação.</p>
   <p class="tip iostip" hidden><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="12" y="16" width="20" height="22" rx="3" fill="none" stroke="#3fe36b" stroke-width="2.5"/><path d="M22 26V5m-6 6 6-6 6 6" fill="none" stroke="#3fe36b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>No iPhone, para tirar as barras do Safari: toca em <b>Partilhar</b>, depois em <b>Adicionar ao ecrã principal</b>, e abre pelo ícone novo. Fica em ecrã inteiro.</span></p>
-  <button class="go" id="go">Ligar Patient Watch</button>
+  <button class="go" id="go">Conectar Patient Watch</button>
   <p>O toque ativa o som dos alarmes. Tira o telemóvel do modo silencioso.</p>
 </section>
 
@@ -42,7 +42,7 @@
 
   <main class="mm">
     <section id="list" class="mlist" aria-label="Camas"></section>
-    <p class="mempty" id="empty">Ainda nenhum monitor está ligado à rede.</p>
+    <p class="mempty" id="empty">Ainda nenhum monitor está conectado à rede.</p>
 
     <section id="detail" class="mdet" hidden>
       <div class="malarm" id="dAlarm" role="status" aria-live="assertive"></div>
@@ -74,7 +74,7 @@
   function setNet(s) {
     const el = $('net');
     el.className = 'mnet ' + s;
-    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A conectar' }[s] || s;
   }
 
   function stateOf(b) {
@@ -136,7 +136,7 @@
 
   function render() {
     if (cur) renderDetail(); else renderList();
-    // Som: o alarme mais grave de todas as camas (o Patient Watch não pausa nem desliga alarmes).
+    // Som: o alarme mais grave de todas as camas (o Patient Watch não pausa nem silencia alarmes).
     let top = null;
     beds().forEach(b => {
       const st = stateOf(b), d = data[b];

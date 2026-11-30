@@ -17,7 +17,7 @@
 <body class="acb">
 <section class="start" id="start">
   <h1>Central de alarmes</h1>
-  <p>Começa desligada. Quando a ligares, só esta central toca. Os M540, os ACP, o Patient Watch e a Central mantêm os sinais visuais, mas ficam em silêncio. Ao desligá-la, ou se ela perder a ligação, o som volta a todos os aparelhos. É uma simulação para formação.</p>
+  <p>Começa desativada. Quando a ativares, só esta central toca. Os M540, os ACP, o Patient Watch e a Central mantêm os sinais visuais, mas ficam em silêncio. Ao desativá-la, ou se ela ficar desconectada, o som volta a todos os aparelhos. É uma simulação para formação.</p>
   <button class="go" id="go">Abrir central de alarmes</button>
 </section>
 
@@ -26,7 +26,7 @@
     <span class="t">Central de alarmes · UCI 1</span>
     <button class="acback" id="back" hidden>‹ Central principal (A)</button>
     <span class="clk" id="clock">--:--</span>
-    <button class="sw" id="sw" role="switch" aria-checked="false"><span class="knob"></span><span id="swT">Desligada</span></button>
+    <button class="sw" id="sw" role="switch" aria-checked="false"><span class="knob"></span><span id="swT">Desativada</span></button>
   </header>
   <div class="acmain">
     <section class="acgrid" id="grid" aria-label="Camas"></section>
@@ -63,7 +63,7 @@
 
   function setNet(s) {
     const el = $('net'); el.className = 'net ' + s;
-    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A conectar' }[s] || s;
   }
 
   function stateOf(b) {
@@ -109,15 +109,15 @@
       li.append(t1, t2, t3); ol.append(li);
     });
     $('note').textContent = on
-      ? 'Ligada: só esta central toca. Os outros aparelhos mostram os alarmes sem som.'
-      : 'Desligada: cada aparelho toca os seus próprios alarmes.';
+      ? 'Ativa: só esta central toca. Os outros aparelhos mostram os alarmes sem som.'
+      : 'Desativada: cada aparelho toca os seus próprios alarmes.';
     S.audio.setAlarm(on ? top : null);
   }
 
   function setOn(v) {
     on = v;
     $('sw').setAttribute('aria-checked', String(on));
-    $('swT').textContent = on ? 'Ligada' : 'Desligada';
+    $('swT').textContent = on ? 'Ativa' : 'Desativada';
     document.body.classList.toggle('acon', on);
     S.send({ k: 'ac', on });
     render();
@@ -131,7 +131,7 @@
   function boot() {
     $('start').hidden = true; $('app').hidden = false;
     S.connect(setNet);
-    setOn(false); // começa desligada
+    setOn(false); // começa desativada
     // Sinal de vida: enquanto chegar com on=true, os outros aparelhos ficam em silêncio.
     setInterval(() => S.send({ k: 'ac', on }), 1000);
     setInterval(render, 500);

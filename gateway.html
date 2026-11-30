@@ -18,7 +18,7 @@
 <section class="start" id="start">
   <h1>Gateway</h1>
   <p>A Gateway recolhe os dados de todos os monitores e envia, minuto a minuto, uma mensagem HL7 por cama para o software clínico. Aqui não há ecrã bonito: vês o tráfego como numa captura de rede, pacote a pacote. É uma simulação para formação.</p>
-  <button class="go" id="go">Ligar Gateway</button>
+  <button class="go" id="go">Conectar Gateway</button>
 </section>
 
 <div class="ws" id="app" hidden>
@@ -80,7 +80,7 @@
 
   function setNet(s) {
     const el = $('net'); el.className = 'net ' + s;
-    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A conectar' }[s] || s;
   }
   const ts = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
 

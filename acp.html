@@ -18,11 +18,11 @@
 <body class="acpb">
 <section class="start" id="start">
   <h1>Infinity Acute Care (ACP)</h1>
-  <p>Este ecrã é o ACP ligado ao M540 de uma cama. O que fizeres aqui chega ao monitor, e o que se faz no monitor aparece aqui. É uma simulação para formação.</p>
+  <p>Este ecrã é o ACP conectado ao M540 de uma cama. O que fizeres aqui chega ao monitor, e o que se faz no monitor aparece aqui. É uma simulação para formação.</p>
   <p class="tip iostip" hidden><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="12" y="16" width="20" height="22" rx="3" fill="none" stroke="#3fe36b" stroke-width="2.5"/><path d="M22 26V5m-6 6 6-6 6 6" fill="none" stroke="#3fe36b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>No iPhone, para tirar as barras do Safari: toca em <b>Partilhar</b>, depois em <b>Adicionar ao ecrã principal</b>, e abre pelo ícone novo. Fica em ecrã inteiro.</span></p>
   <p class="tip"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="4" y="12" width="36" height="20" rx="3" fill="none" stroke="#3fe36b" stroke-width="2.5"/><circle cx="35" cy="22" r="1.8" fill="#3fe36b"/></svg>Usa o ecrã na horizontal.</p>
-  <label for="bedSel">Ligar ao M540 da <select id="bedSel"></select></label>
-  <button class="go" id="go">Ligar ACP</button>
+  <label for="bedSel">Conectar ao M540 da <select id="bedSel"></select></label>
+  <button class="go" id="go">Conectar ACP</button>
 </section>
 
 <div class="acp" id="dev" hidden>
@@ -34,7 +34,7 @@
         <span class="bed"><span id="bedLbl">Cama 01</span><small id="acpPat">UCI1 · M540</small></span>
         <span class="clk" id="clock">--:--</span>
         <span class="amsg" id="msg" role="status" aria-live="assertive"></span>
-        <span class="link" id="link">a ligar ao M540</span>
+        <span class="link" id="link">a conectar ao M540</span>
         <span class="vol"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4v3l-1.5 2h11L12 9V6a4 4 0 0 0-4-4zM6.5 13a1.5 1.5 0 0 0 3 0" fill="none" stroke="#fff" stroke-width="1.3"/></svg><span id="vol">50%</span></span>
       </header>
       <div class="arows" id="arows"></div>
@@ -45,7 +45,7 @@
         <div class="ab sphb"><span class="l">SpHb</span><b>OFF</b><span class="dt">SpOC <em>16</em></span></div>
       </div>
       <div class="priv" id="priv" hidden><span>Modo de privacidade</span><small>Toca para mostrar os dados</small></div>
-      <div class="nolink" id="nolink" hidden><b>Sem ligação ao M540</b><span>O ACP deixou de receber dados do monitor desta cama.</span></div>
+      <div class="nolink" id="nolink" hidden><b>Desconectado do M540</b><span>O ACP deixou de receber dados do monitor desta cama.</span></div>
     </div>
     <nav class="amenu" aria-label="Menu do ACP">
       <div class="top">
@@ -90,7 +90,7 @@
   const sel = $('bedSel');
   for (let i = 1; i <= S.BEDS; i++) sel.insertAdjacentHTML('beforeend', `<option value="${i}">Cama ${i}</option>`);
   const qb = parseInt(new URLSearchParams(location.search).get('cama'), 10);
-  if (qb >= 1 && qb <= S.BEDS) { sel.value = String(qb); $('go').textContent = 'Ligar ACP ao M540 da Cama ' + qb; }
+  if (qb >= 1 && qb <= S.BEDS) { sel.value = String(qb); $('go').textContent = 'Conectar ACP ao M540 da Cama ' + qb; }
 
   let bed = 0, d = null, priv = false;
   const hist = { hr: [], pvc: [], st: [], spo2: [], rr: [] };
@@ -146,7 +146,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 
   const cmd = (act, extra) => S.send(Object.assign({ k: 'cmd', bed, act }, extra || {}));
-  function needLink() { if (!live()) { toast('Sem ligação ao M540 desta cama'); return false; } return true; }
+  function needLink() { if (!live()) { toast('Desconectado do M540 desta cama'); return false; } return true; }
 
   $('bAlarms').onclick = e => {
     if (!needLink()) return;
@@ -180,7 +180,7 @@
     $('clock').textContent = S.clock(new Date());
     const ok = live();
     $('nolink').hidden = ok || !bed;
-    $('link').textContent = ok ? 'Ligado ao M540' : 'Sem ligação ao M540';
+    $('link').textContent = ok ? 'Conectado ao M540' : 'Desconectado do M540';
     $('acpPat').textContent = ok ? S.patName(d) + (d.pid ? ' · ID ' + d.pid : '') : 'UCI1 · M540';
     $('link').className = 'link ' + (ok ? 'ok' : 'off');
     const show = ok && !d.standby;

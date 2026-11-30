@@ -113,7 +113,7 @@
 
   function setNet(s) {
     const el = $('net'); el.className = 'net ' + s;
-    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
+    el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A conectar' }[s] || s;
   }
 
   S.on(m => {

@@ -1,4 +1,4 @@
-/* Base partilhada: ligação em tempo real, sons de alarme, modelo do doente e curvas. */
+/* Base partilhada: conexão em tempo real, sons de alarme, modelo do doente e curvas. */
 (() => {
   'use strict';
   const cfg = window.SIM_CONFIG || {};
@@ -6,7 +6,7 @@
   const ROOM = (new URLSearchParams(location.search).get('sala') || '').replace(/[^\w-]/g, '').slice(0, 30) || cfg.room || 'drager-sim';
   const BEDS = 12;
 
-  /* ---------- Ligação ---------- */
+  /* ---------- Conexão ---------- */
   const handlers = [];
   let sendFn = () => {};
   let mode = 'local';
@@ -71,7 +71,7 @@
       nextAt = now + p.rep;
     }
   }
-  /* Central de alarmes: enquanto estiver ligada (sinal a cada segundo), os outros aparelhos ficam só com sinais visuais. */
+  /* Central de alarmes: enquanto estiver ativa (sinal a cada segundo), os outros aparelhos ficam só com sinais visuais. */
   let acSeen = 0, acOn = false, respectAc = true, badge = null;
   const acActive = () => acOn && Date.now() - acSeen < 4000;
   function trackAc(m) { if (m && m.k === 'ac') { acSeen = Date.now(); acOn = !!m.on; } }
@@ -97,7 +97,7 @@
     if (!timer) timer = setInterval(tick, 100);
   }
 
-  /* ---------- Ecrã sempre ligado ---------- */
+  /* ---------- Ecrã sempre aceso ---------- */
   let lock = null;
   async function wake() {
     try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch (e) { /* sem suporte */ }
