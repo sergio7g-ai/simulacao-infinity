@@ -230,7 +230,7 @@
         if (cur === 'unit') cfg.unit = 'UCI 2';
         if (cur === 'ip') cfg.ip = '10.20.2.' + (100 + b);
         if (cur === 'pid') { pid = ''; store.set('sim-pid-' + b, ''); showPat(); }
-        if (cur === 'label') cfg.label = 'Cama ' + b;
+        if (cur === 'label') cfg.label = b < 10 ? 'Cama ' + b : 'Cama' + b; // "Cama 3" ou "Cama11": grafia diferente do mapeamento
         if (cur === 'manual') cfg.mode = 'Manual';
         if (cur === 'dup') cfg.ip = S.NET + (100 + (b === 1 ? 2 : b - 1));
         if (cur === 'hora') { cfg.ntp = '10.20.0.99'; cfg.off = 7 * 60000 + 23000; }

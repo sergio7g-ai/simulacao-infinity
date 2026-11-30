@@ -63,7 +63,7 @@
         fix: 'No monitor: tocar no nome do doente e preencher o ID. Confirmar a associação do doente ao leito.',
         ok: d => d && !!d.pid },
       label: { l: 'Bed label diferente do mapeamento',
-        see: 'A central está normal. A Gateway deixa de gerar ORU^R01 para esta cama (filtro hl7). O monitor tem "Cama 3" em vez de "Cama 03".',
+        see: 'A central está normal. A Gateway deixa de gerar ORU^R01 para esta cama (filtro hl7). O monitor tem "Cama 3" em vez de "Cama 03" (ou "Cama11" em vez de "Cama 11").',
         fix: NS + ' › Settings 1 › Bed label = Cama 0N, igual ao mapeamento da Gateway (Care unit + Bed label).',
         ok: (d, b) => d && d.label === lab(b) },
       map: { l: 'Cama fora do mapeamento HL7 da Gateway',
