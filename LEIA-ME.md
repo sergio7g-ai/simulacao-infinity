@@ -57,3 +57,8 @@ Causas alinhadas com o troubleshooting do DrägerGPT. No monitor, tudo se corrig
 Pôr Offline detection = Off esconde o aviso, mas a consola mostra que o erro não está resolvido.
 
 A central envia a cada 2 s uma mensagem de supervisão (`sup`) com as camas que vê e a sua hora; o monitor mostra o aviso técnico se não a recebe ou se a hora dele difere mais de 30 s.
+
+## Ensaios numa sala separada
+Junta `?sala=nome` ao endereço de cada página (ex.: `consola.html?sala=ensaio`, `monitor.html?cama=3&sala=ensaio`) para ensaiar sem mexer na sessão da formação.
+
+Enable ICS: Off tira o monitor da central logo ao guardar. On só tem efeito depois de "Desencaixar e encaixar no M500".
