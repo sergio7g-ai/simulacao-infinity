@@ -9,52 +9,45 @@
 <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="sim.css">
 </head>
-<body class="gwb">
+<body class="wsb">
 <section class="start" id="start">
   <h1>Gateway</h1>
-  <p>A Gateway recolhe os dados de todos os monitores e envia, minuto a minuto, uma mensagem HL7 por cama para o software clínico. Não mostra valores de doentes: só o estado da ligação e o que foi enviado. É uma simulação para formação.</p>
+  <p>A Gateway recolhe os dados de todos os monitores e envia, minuto a minuto, uma mensagem HL7 por cama para o software clínico. Aqui não há ecrã bonito: vês o tráfego como numa captura de rede, pacote a pacote. É uma simulação para formação.</p>
   <button class="go" id="go">Ligar Gateway</button>
 </section>
 
-<div class="gw" id="app" hidden>
-  <header class="gwh">
-    <span class="t">Infinity Gateway · UCI 1</span>
+<div class="ws" id="app" hidden>
+  <nav class="wsmenu" aria-hidden="true"><span>Ficheiro</span><span>Editar</span><span>Ver</span><span>Ir</span><span>Captura</span><span>Analisar</span><span>Estatísticas</span><span>Ferramentas</span><span>Ajuda</span><b>Infinity Gateway · eth0 · UCI 1</b></nav>
+  <div class="wstool">
+    <button type="button" id="bStart" title="Iniciar envio" aria-label="Iniciar envio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c5-1 8-5 9-14 2 5 5 10 7 14z" fill="#3b7ddd"/></svg></button>
+    <button type="button" id="bStop" title="Parar envio" aria-label="Parar envio"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1.5" fill="#d83a34"/></svg></button>
+    <button type="button" id="bClear" title="Limpar captura" aria-label="Limpar captura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="#56606e" stroke-width="2.4"/></svg></button>
+    <span class="sep"></span>
+    <label>Envio HL7 a cada <select id="iv"><option value="60000">1 min (real)</option><option value="10000">10 s (demonstração)</option></select></label>
+    <label class="chk"><input type="checkbox" id="noise" checked> Mostrar tráfego dos monitores</label>
+    <span class="wsstate" id="state">A enviar</span>
+  </div>
+  <div class="wsfilter">
+    <label for="flt" class="sr">Filtro de visualização</label>
+    <input id="flt" placeholder="Aplicar um filtro de visualização… (ex.: hl7, udp, tcp, ip.addr==10.20.1.104)" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="wspanes">
+    <div class="wslist" id="listWrap" tabindex="0" aria-label="Lista de pacotes">
+      <table>
+        <thead><tr><th>N.º</th><th>Tempo</th><th>Origem</th><th>Destino</th><th>Protocolo</th><th class="len">Tamanho</th><th>Info</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="wsdet" id="det" aria-label="Detalhe do pacote"><p class="none">Seleciona um pacote.</p></div>
+    <pre class="wshex" id="hex" aria-label="Bytes do pacote"></pre>
+  </div>
+  <footer class="wsstat">
+    <span class="dot" id="dot"></span>
+    <span id="sCount">Pacotes: 0 · Mostrados: 0</span>
+    <span id="sHl7">HL7 enviadas: 0 · ACK: 0</span>
+    <span id="sNext">Próximo envio em --</span>
     <span class="net" id="net"></span>
-    <span class="clk" id="clock">--:--</span>
-  </header>
-  <main class="gwm">
-    <section class="gwstat">
-      <div class="gwpulse" id="pulse" aria-hidden="true"></div>
-      <div>
-        <b id="state">A enviar</b>
-        <span id="next">Próximo envio em --</span>
-      </div>
-      <button class="sw" id="sw" role="switch" aria-checked="true"><span class="knob"></span><span id="swT">Envio ligado</span></button>
-    </section>
-
-    <section class="gwnums">
-      <div><span>Camas recebidas</span><b id="nIn">0</b></div>
-      <div><span>Mensagens enviadas</span><b id="nOut">0</b></div>
-      <div><span>Último envio</span><b id="last">--:--:--</b></div>
-      <div><span>Intervalo</span>
-        <select id="iv" aria-label="Intervalo de envio">
-          <option value="60000">1 min (real)</option>
-          <option value="10000">10 s (demonstração)</option>
-        </select>
-      </div>
-    </section>
-
-    <section class="gwbeds" aria-label="Camas">
-      <h2>Monitores na rede</h2>
-      <div id="beds"></div>
-    </section>
-
-    <section class="gwlog" aria-label="Registo de envios">
-      <h2>Registo de envios</h2>
-      <ol id="log"><li class="none">Ainda nada enviado.</li></ol>
-    </section>
-  </main>
-  <footer class="acf"><span>Gateway (simulação) · HL7 v2.6 ORU^R01 → software clínico</span><span class="brand">Dräger</span></footer>
+  </footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -64,30 +57,33 @@
 {
   const $ = id => document.getElementById(id);
   const S = window.SIM;
-  const STALE = 5000;
+  const STALE = 5000, MAXP = 1500, ACK_WAIT = 4000;
+  const lastNoise = {};
   const pad = n => String(n).padStart(2, '0');
   const data = {};
-  let on = true, sent = 0, msgId = 0, lastAt = null, nextAt = 0, iv = 60000;
+  let on = true, msgId = 0, nextAt = 0, iv = 60000, t0 = 0, sent = 0, acks = 0, sel = null;
+  const packets = [];
+  const pending = {}; // id -> {bed, at, tries}
+
+  // Endereços da rede simulada
+  const GW = '10.20.0.10', CLIN = '10.20.0.50';
+  const monIp = b => '10.20.1.' + (100 + b);
+  const MAC = { gw: '00:30:e6:4a:10:0a', clin: '3c:ec:ef:12:00:32', mon: b => '00:30:e6:21:' + pad(b) + ':' + (40 + b).toString(16) };
+  let seqGw = 1, seqClin = 1, sport = 49152 + Math.floor(Math.random() * 4000);
 
   function setNet(s) {
     const el = $('net'); el.className = 'net ' + s;
     el.textContent = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
   }
-  const hms = d => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   const ts = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
 
-  // Estado de cada cama do ponto de vista da Gateway (sem valores).
-  function bedState(b) {
+  function bedOk(b) {
     const d = data[b];
-    if (!d) return null;
-    if (Date.now() - d.t >= STALE) return 'Sem comunicação';
-    if (d.discharged) return 'Sem doente';
-    if (d.standby) return 'Standby';
-    return 'ok';
+    return d && Date.now() - d.t < STALE && !d.discharged && !d.standby;
   }
 
-  // Mensagem HL7 ORU^R01 simplificada: o software clínico mostra-a a pedido.
-  function hl7(d, now) {
+  // Mensagem HL7 ORU^R01 simplificada
+  function hl7(d, now, id) {
     const obx = [];
     const add = (code, name, val, unit) => { if (val !== null && val !== undefined) obx.push(`OBX|${obx.length + 1}|NM|${code}^${name}^MDC||${val}|${unit}|||||R|||${ts(now)}`); };
     add('147842', 'MDC_ECG_HEART_RATE', d.hr, 'bpm');
@@ -99,91 +95,248 @@
     add('150037', 'MDC_PRESS_BLD_ART_ABP_SYS', d.as, 'mmHg');
     add('150038', 'MDC_PRESS_BLD_ART_ABP_DIA', d.ad, 'mmHg');
     add('151708', 'MDC_AWAY_CO2_ET', d.co2, 'mmHg');
-    const name = (d.name || 'Doente ' + pad(d.bed)).replace(/[|^~\\&]/g, ' ');
+    const clean = s => String(s || '').replace(/[|^~\\&\r\n]/g, ' ');
     return [
-      `MSH|^~\\&|INFINITY_GW|DRAGER|CLINICO|UCI1|${ts(now)}||ORU^R01|${++msgId}|P|2.6`,
-      `PID|||${(d.pid || '').replace(/[|^~\\&]/g, ' ')}||${name}`,
+      `MSH|^~\\&|INFINITY_GW|DRAGER|CLINICO|UCI1|${ts(now)}||ORU^R01|${id}|P|2.6`,
+      `PID|||${clean(d.pid)}||${clean(d.name || 'Doente ' + pad(d.bed))}`,
       `PV1||I|UCI1^^${pad(d.bed)}`,
       `OBR|1|||MONITORING|||${ts(now)}`
     ].concat(obx).join('\r');
   }
 
+  /* ---------- Captura ---------- */
+  const enc = new TextEncoder();
+  function addPacket(p) {
+    p.no = packets.length ? packets[packets.length - 1].no + 1 : 1;
+    p.time = ((performance.now() - t0) / 1000);
+    packets.push(p);
+    if (packets.length > MAXP) packets.splice(0, packets.length - MAXP);
+    appendRow(p);
+  }
+  function tcp(src, dst, sp, dp, flags, payload, info, proto, extra) {
+    const bytes = payload ? enc.encode(payload) : new Uint8Array(0);
+    const fromGw = src === GW;
+    const seq = fromGw ? seqGw : seqClin;
+    if (fromGw) seqGw += bytes.length || 0; else seqClin += bytes.length || 0;
+    return Object.assign({ kind: 'tcp', src, dst, sp, dp, flags, payload: bytes, seq, ack: fromGw ? seqClin : seqGw, proto: proto || 'TCP', info, len: 54 + bytes.length }, extra || {});
+  }
+
   function sendNow() {
     const now = new Date();
-    const beds = [];
-    for (let b = 1; b <= 12; b++) {
-      if (bedState(b) !== 'ok') continue;
-      const d = data[b];
-      beds.push({ bed: b, name: d.name || '', pid: d.pid || '', hr: d.hr, spo2: d.spo2, rr: d.rr, sys: d.sys, dia: d.dia, map: d.map, as: d.as, ad: d.ad, co2: d.co2, raw: hl7(d, now) });
+    const list = [];
+    for (let b = 1; b <= 12; b++) if (bedOk(b)) list.push(b);
+    if (!list.length) {
+      addPacket({ kind: 'note', src: GW, dst: '—', proto: 'INFO', len: 0, info: 'Nenhum monitor ativo: nada para enviar', cls: 'grey' });
+      return;
     }
-    lastAt = now;
-    if (beds.length) {
-      S.send({ k: 'hl7', t: now.getTime(), iv, beds });
-      sent += beds.length;
-    }
-    log(now, beds);
-    $('pulse').classList.remove('go'); void $('pulse').offsetWidth; $('pulse').classList.add('go');
+    const beds = list.map(b => {
+      const d = data[b], id = 'GW' + (++msgId);
+      const raw = hl7(d, now, id);
+      const mllp = '\x0b' + raw + '\x1c\r';
+      addPacket(tcp(GW, CLIN, sport, 2575, 'PSH, ACK', mllp, `ORU^R01 · ${id} · Cama ${pad(b)}`, 'HL7', { hl7: raw, bed: b, id }));
+      pending[id] = { bed: b, at: Date.now(), tries: 0, mllp };
+      sent++;
+      return { bed: b, id, name: d.name || '', pid: d.pid || '', hr: d.hr, spo2: d.spo2, rr: d.rr, sys: d.sys, dia: d.dia, map: d.map, as: d.as, ad: d.ad, co2: d.co2, raw };
+    });
+    S.send({ k: 'hl7', t: now.getTime(), iv, beds });
+    pulse();
   }
 
-  function log(now, beds) {
-    const ol = $('log');
-    const none = ol.querySelector('.none'); if (none) none.remove();
-    const li = document.createElement('li');
-    const t = document.createElement('span'); t.textContent = hms(now);
-    const b = document.createElement('b');
-    b.textContent = beds.length ? beds.length + (beds.length === 1 ? ' mensagem ORU^R01' : ' mensagens ORU^R01') : 'Nada para enviar';
-    const c = document.createElement('span'); c.className = 'who';
-    c.textContent = beds.length ? 'Camas ' + beds.map(x => x.bed).join(', ') : 'Nenhum monitor ativo';
-    li.append(t, b, c); ol.prepend(li);
-    while (ol.children.length > 30) ol.lastChild.remove();
+  // Retransmissões quando o software clínico não confirma
+  function checkAcks() {
+    const now = Date.now();
+    Object.keys(pending).forEach(id => {
+      const p = pending[id];
+      if (now - p.at < ACK_WAIT * (p.tries + 1)) return;
+      p.tries++;
+      if (p.tries <= 2) {
+        addPacket(tcp(GW, CLIN, sport, 2575, 'PSH, ACK', p.mllp, `[TCP Retransmission] ORU^R01 · ${id} · Cama ${pad(p.bed)}`, 'HL7', { cls: 'bad', hl7: p.mllp.slice(1, -2), id }));
+      } else {
+        addPacket(tcp(GW, CLIN, sport, 2575, 'RST, ACK', '', `[Sem resposta] ${sport} → 2575 [RST, ACK] · mensagem ${id} perdida`, 'TCP', { cls: 'bad' }));
+        delete pending[id];
+      }
+    });
   }
 
-  function render() {
-    $('clock').textContent = S.clock(new Date());
-    let n = 0;
-    const box = $('beds'); box.innerHTML = '';
-    for (let b = 1; b <= 12; b++) {
-      const st = bedState(b);
-      const el = document.createElement('span');
-      el.className = 'gwbed ' + (st === null ? 'free' : st === 'ok' ? 'ok' : st === 'Sem comunicação' ? 'lost' : 'idle');
-      el.textContent = 'Cama ' + b;
-      el.title = st === null ? 'Nunca ligada' : st === 'ok' ? 'A receber' : st;
-      if (st === 'ok') n++;
-      box.append(el);
+  S.on(m => {
+    if (!m) return;
+    if (m.k === 'v' && m.bed >= 1 && m.bed <= 12) {
+      const first = !data[m.bed];
+      data[m.bed] = m;
+      if ($('noise').checked && on && (first || Date.now() - (lastNoise[m.bed] || 0) > 2500)) {
+        lastNoise[m.bed] = Date.now();
+        const n = 220 + (m.bed * 13) % 60;
+        addPacket({ kind: 'udp', src: monIp(m.bed), dst: GW, sp: 24105, dp: 24105, proto: first ? 'UDP' : 'UDP', len: n + 42,
+          info: `24105 → 24105 Len=${n}${first ? ' · novo monitor: Cama ' + pad(m.bed) : ''}`, mac: MAC.mon(m.bed), payload: noiseBytes(m.bed, n) });
+      }
+    } else if (m.k === 'ack' && Array.isArray(m.ids)) {
+      m.ids.forEach(id => {
+        if (!pending[id]) return;
+        delete pending[id];
+        acks++;
+        const msa = `MSH|^~\\&|CLINICO|UCI1|INFINITY_GW|DRAGER|${ts(new Date())}||ACK^R01|A${id}|P|2.6\rMSA|AA|${id}`;
+        addPacket(tcp(CLIN, GW, 2575, sport, 'PSH, ACK', '\x0b' + msa + '\x1c\r', `ACK^R01 · MSA|AA|${id}`, 'HL7', { hl7: msa, cls: 'ack' }));
+      });
     }
-    $('nIn').textContent = n;
-    $('nOut').textContent = sent;
-    $('last').textContent = lastAt ? hms(lastAt) : '--:--:--';
-    if (!on) { $('state').textContent = 'Envio parado'; $('next').textContent = 'O software clínico deixa de receber dados.'; return; }
-    $('state').textContent = 'A enviar';
-    const left = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
-    $('next').textContent = 'Próximo envio em ' + (left >= 60 ? '1 min' : left + ' s');
+  });
+  // Dados proprietários dos monitores: bytes sem significado legível.
+  function noiseBytes(bed, n) {
+    const a = new Uint8Array(n);
+    let x = (bed * 2654435761 + Math.floor(performance.now())) >>> 0;
+    for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) >>> 0; a[i] = (x >>> 16) & 0xff; }
+    a[0] = 0x44; a[1] = 0x52; a[2] = 0x47; a[3] = bed; // "DRG" + cama
+    return a;
   }
+
+  /* ---------- Lista ---------- */
+  function rowCls(p) { return p.cls || (p.proto === 'HL7' ? 'hl7' : p.kind === 'udp' ? 'udp' : p.kind === 'note' ? 'grey' : 'tcp'); }
+  function matches(p) {
+    const f = $('flt').value.trim().toLowerCase();
+    if (!f) return true;
+    const m = /^ip\.(src|dst|addr)\s*==\s*([\d.]+)$/.exec(f);
+    if (m) return m[1] === 'src' ? p.src === m[2] : m[1] === 'dst' ? p.dst === m[2] : (p.src === m[2] || p.dst === m[2]);
+    if (f === 'hl7' || f === 'udp' || f === 'tcp') return p.proto.toLowerCase() === f || (f === 'tcp' && p.kind === 'tcp');
+    return (p.info + ' ' + p.src + ' ' + p.dst + ' ' + p.proto).toLowerCase().includes(f);
+  }
+  function validFilter() {
+    const f = $('flt').value.trim().toLowerCase();
+    $('flt').className = !f ? '' : (/^(hl7|udp|tcp)$/.test(f) || /^ip\.(src|dst|addr)\s*==\s*[\d.]+$/.test(f)) ? 'ok' : 'warn';
+  }
+  function rowHtml(p) {
+    const tr = document.createElement('tr');
+    tr.className = rowCls(p); tr.dataset.no = p.no;
+    [p.no, p.time.toFixed(6), p.src, p.dst, p.proto, p.len, p.info].forEach((v, i) => {
+      const td = document.createElement('td'); td.textContent = v; if (i === 5) td.className = 'len'; tr.append(td);
+    });
+    return tr;
+  }
+  function appendRow(p) {
+    if (!matches(p)) { status(); return; }
+    const wrap = $('listWrap');
+    const atBottom = wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 30;
+    const tb = $('rows');
+    tb.append(rowHtml(p));
+    while (tb.children.length > MAXP) tb.firstChild.remove();
+    if (atBottom) wrap.scrollTop = wrap.scrollHeight;
+    status();
+  }
+  function rebuild() {
+    const tb = $('rows'); tb.innerHTML = '';
+    packets.filter(matches).forEach(p => tb.append(rowHtml(p)));
+    if (sel) { const r = tb.querySelector(`tr[data-no="${sel.no}"]`); if (r) r.classList.add('sel'); }
+    status();
+  }
+  function status() {
+    $('sCount').textContent = `Pacotes: ${packets.length} · Mostrados: ${$('rows').children.length}`;
+    $('sHl7').textContent = `HL7 enviadas: ${sent} · ACK: ${acks}`;
+  }
+
+  /* ---------- Detalhe e bytes ---------- */
+  function frameBytes(p) {
+    const hdr = new Uint8Array(p.kind === 'udp' ? 42 : 54);
+    const macs = p.kind === 'udp' ? [MAC.gw, p.mac] : p.src === GW ? [MAC.clin, MAC.gw] : [MAC.gw, MAC.clin];
+    const put = (o, arr) => arr.forEach((v, i) => { hdr[o + i] = v; });
+    put(0, macs[0].split(':').map(h => parseInt(h, 16)));
+    put(6, macs[1].split(':').map(h => parseInt(h, 16)));
+    put(12, [0x08, 0x00, 0x45, 0x00]);
+    const tot = hdr.length - 14 + p.payload.length;
+    put(16, [tot >> 8, tot & 255, (p.no * 7) & 255, p.no & 255, 0x40, 0, 64, p.kind === 'udp' ? 17 : 6, 0xb1, 0x3c]);
+    put(26, p.src.split('.').map(Number)); put(30, p.dst.split('.').map(Number));
+    put(34, [p.sp >> 8, p.sp & 255, p.dp >> 8, p.dp & 255]);
+    if (p.kind === 'tcp') put(38, [0, 0, (p.seq >> 8) & 255, p.seq & 255, 0, 0, (p.ack >> 8) & 255, p.ack & 255, 0x50, p.flags.startsWith('RST') ? 0x14 : 0x18, 0x01, 0xf5, 0x8e, 0x21, 0, 0]);
+    else put(38, [(p.len - 34) >> 8, (p.len - 34) & 255, 0x7c, 0x1a]);
+    const out = new Uint8Array(hdr.length + p.payload.length);
+    out.set(hdr); out.set(p.payload, hdr.length);
+    return out;
+  }
+  function hexDump(b) {
+    const lines = [];
+    for (let o = 0; o < b.length; o += 16) {
+      const ch = Array.from(b.slice(o, o + 16));
+      const hex = ch.map(x => x.toString(16).padStart(2, '0'));
+      const h = (hex.slice(0, 8).join(' ') + '  ' + hex.slice(8).join(' ')).padEnd(49, ' ');
+      const asc = ch.map(x => x >= 32 && x < 127 ? String.fromCharCode(x) : '.').join('');
+      lines.push(o.toString(16).padStart(4, '0') + '   ' + h + '  ' + asc);
+    }
+    return lines.join('\n');
+  }
+  function segNames(raw) {
+    const segs = raw.split('\r').map(s => s.slice(0, 3));
+    const count = {};
+    segs.forEach(s => { count[s] = (count[s] || 0) + 1; });
+    const desc = { MSH: 'Message Header', PID: 'Patient Identification', PV1: 'Patient Visit', OBR: 'Observation Request', OBX: 'Observation/Result', MSA: 'Message Acknowledgment' };
+    return Object.keys(count).map(k => `${k} (${desc[k] || 'Segment'})${count[k] > 1 ? ' × ' + count[k] : ''}`);
+  }
+  function node(label, kids, open) {
+    const d = document.createElement('details'); if (open) d.open = true;
+    const s = document.createElement('summary'); s.textContent = label; d.append(s);
+    (kids || []).forEach(k => { const div = document.createElement('div'); div.textContent = k; d.append(div); });
+    return d;
+  }
+  function select(no) {
+    const p = packets.find(x => x.no === no); if (!p) return;
+    sel = p;
+    document.querySelectorAll('#rows tr.sel').forEach(r => r.classList.remove('sel'));
+    const r = document.querySelector(`#rows tr[data-no="${no}"]`); if (r) r.classList.add('sel');
+    const det = $('det'); det.innerHTML = '';
+    if (p.kind === 'note') { det.innerHTML = '<p class="none"></p>'; det.firstChild.textContent = p.info; $('hex').textContent = ''; return; }
+    const bytes = frameBytes(p);
+    det.append(node(`Frame ${p.no}: ${bytes.length} bytes on wire (${bytes.length * 8} bits), ${bytes.length} bytes captured on interface eth0`, [`Arrival Time: ${new Date(performance.timeOrigin + t0 + p.time * 1000).toLocaleTimeString('pt-PT')}`, `Frame Length: ${bytes.length} bytes`]));
+    const macs = p.kind === 'udp' ? [p.mac, MAC.gw] : p.src === GW ? [MAC.gw, MAC.clin] : [MAC.clin, MAC.gw];
+    det.append(node(`Ethernet II, Src: ${macs[0]}, Dst: ${macs[1]}`, ['Type: IPv4 (0x0800)']));
+    det.append(node(`Internet Protocol Version 4, Src: ${p.src}, Dst: ${p.dst}`, ['Time to Live: 64', `Protocol: ${p.kind === 'udp' ? 'UDP (17)' : 'TCP (6)'}`]));
+    if (p.kind === 'udp') {
+      det.append(node(`User Datagram Protocol, Src Port: ${p.sp}, Dst Port: ${p.dp}`, [`Length: ${p.payload.length + 8}`]));
+      det.append(node(`Data (${p.payload.length} bytes)`, ['Protocolo proprietário dos monitores: o analisador não o descodifica.'], true));
+    } else {
+      det.append(node(`Transmission Control Protocol, Src Port: ${p.sp}, Dst Port: ${p.dp}, Seq: ${p.seq}, Ack: ${p.ack}, Len: ${p.payload.length}`, [`Flags: ${p.flags}`, p.cls === 'bad' ? 'Aviso: o destino não confirmou a receção' : 'Window: 501']));
+      if (p.hl7) {
+        det.append(node('Minimal Lower Layer Protocol (MLLP)', ['Start Block: 0x0b', 'End Block: 0x1c 0x0d']));
+        det.append(node(`Health Level Seven, ${p.info.includes('ACK') ? 'ACK^R01' : 'ORU^R01'}`, segNames(p.hl7), true));
+      }
+    }
+    $('hex').textContent = hexDump(bytes);
+  }
+  $('rows').addEventListener('click', e => { const r = e.target.closest('tr'); if (r) select(Number(r.dataset.no)); });
+  $('listWrap').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const rows = Array.from($('rows').children); if (!rows.length) return;
+    let i = sel ? rows.findIndex(r => Number(r.dataset.no) === sel.no) : -1;
+    i = Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    select(Number(rows[i].dataset.no)); rows[i].scrollIntoView({ block: 'nearest' });
+  });
+  $('flt').addEventListener('input', () => { validFilter(); rebuild(); });
+
+  /* ---------- Controlo ---------- */
+  function pulse() { const d = $('dot'); d.classList.remove('go'); void d.offsetWidth; d.classList.add('go'); }
+  function setOn(v) {
+    on = v;
+    $('bStart').disabled = on; $('bStop').disabled = !on;
+    $('state').textContent = on ? 'A enviar' : 'Envio parado';
+    document.body.classList.toggle('wsoff', !on);
+    if (on) nextAt = Date.now() + Math.min(iv, 5000);
+    addPacket({ kind: 'note', src: GW, dst: '—', proto: 'INFO', len: 0, info: on ? 'Envio HL7 iniciado' : 'Envio HL7 parado pelo utilizador: o software clínico deixa de receber dados', cls: 'grey' });
+  }
+  $('bStart').onclick = () => setOn(true);
+  $('bStop').onclick = () => setOn(false);
+  $('bClear').onclick = () => { packets.length = 0; sel = null; $('rows').innerHTML = ''; $('det').innerHTML = '<p class="none">Seleciona um pacote.</p>'; $('hex').textContent = ''; status(); };
+  $('iv').onchange = e => { iv = Number(e.target.value); nextAt = Date.now() + Math.min(iv, 5000); };
 
   function tick() {
     if (on && Date.now() >= nextAt) { sendNow(); nextAt = Date.now() + iv; }
-    render();
+    if (on) checkAcks();
+    const left = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
+    $('sNext').textContent = on ? 'Próximo envio em ' + (left >= 60 ? '1 min' : left + ' s') : 'Envio parado';
   }
-
-  function setOn(v) {
-    on = v;
-    $('sw').setAttribute('aria-checked', String(on));
-    $('swT').textContent = on ? 'Envio ligado' : 'Envio parado';
-    document.body.classList.toggle('gwoff', !on);
-    if (on) nextAt = Date.now() + iv;
-    render();
-  }
-  $('sw').onclick = () => setOn(!on);
-  $('iv').onchange = e => { iv = Number(e.target.value); nextAt = Date.now() + iv; render(); };
-
-  S.on(m => { if (m && m.k === 'v' && m.bed >= 1 && m.bed <= 12) data[m.bed] = m; });
 
   $('go').onclick = () => {
     S.wake();
     $('start').hidden = true; $('app').hidden = false;
+    t0 = performance.now();
     S.connect(setNet);
-    nextAt = Date.now() + iv;
-    render(); setInterval(tick, 500);
+    setOn(true);
+    status(); setInterval(tick, 500);
   };
 }
 </script>

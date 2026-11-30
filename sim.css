@@ -472,3 +472,48 @@ body.gwoff .gwstat b{color:#b3261e}
 .clbar .net.ok{color:#7fe39c}.clbar .net.erro{color:#ff8a8f}.clbar .net.local{color:#ffe27a}
 @media (max-width:980px){.clrow{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.clbar>span:not(.net):not(.clsvc){display:none}.cl{grid-template-columns:1fr;grid-template-rows:auto auto auto;height:auto;min-height:100vh}.clside{grid-row:auto;border-right:0;max-height:none}.clwait{flex-direction:row;overflow-x:auto}.clwait li{min-width:220px}.clmainp{grid-row:auto;overflow:visible}.clrow{grid-template-columns:repeat(2,minmax(0,1fr))}.cldesk{display:none}.clmap{grid-template-rows:auto auto}.cltr{grid-template-columns:1fr}.clnav{display:none}}
+
+/* ---------- Gateway: captura de rede ---------- */
+body.wsb{background:#fff;color:#1b1f24;font-family:'Segoe UI',Roboto,Arial,sans-serif;overflow:hidden}
+.ws{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;font-size:12px}
+.wsmenu{display:flex;gap:14px;align-items:center;padding:3px 8px;background:#f3f3f3;border-bottom:1px solid #d6d6d6;white-space:nowrap;overflow:hidden}
+.wsmenu b{margin-left:auto;font-weight:500;color:#56606e}
+.wstool{display:flex;align-items:center;gap:6px;padding:3px 8px;background:#f8f8f8;border-bottom:1px solid #d6d6d6;flex-wrap:wrap}
+.wstool button{width:30px;height:26px;display:grid;place-items:center;border:1px solid transparent;border-radius:3px;background:none;padding:0}
+.wstool button:hover:not(:disabled){border-color:#c4c4c4;background:#fff}
+.wstool button:disabled{opacity:.35}
+.wstool svg{width:18px;height:18px}
+.wstool .sep{width:1px;height:20px;background:#d6d6d6;margin:0 4px}
+.wstool label{display:flex;align-items:center;gap:5px;color:#333}
+.wstool select{font:inherit;padding:2px 4px;border:1px solid #bbb;border-radius:3px;background:#fff;color:#1b1f24}
+.wsstate{margin-left:auto;font-weight:600;color:#1f7a3a}
+body.wsoff .wsstate{color:#c0261e}
+.wsfilter{padding:3px 6px;background:#f8f8f8;border-bottom:1px solid #cfcfcf}
+.wsfilter input{width:100%;box-sizing:border-box;padding:4px 8px;border:1px solid #b9b9b9;border-radius:2px;font:12px 'Roboto Mono',Menlo,monospace;background:#fff;color:#1b1f24}
+.wsfilter input.ok{background:#afffaf}.wsfilter input.warn{background:#ffffaf}
+.wspanes{display:grid;grid-template-rows:minmax(0,46%) minmax(0,27%) minmax(0,27%);min-height:0}
+.wslist{overflow:auto;border-bottom:3px double #c9c9c9;outline:0}
+.wslist table{width:100%;table-layout:fixed;border-collapse:collapse;font:12px 'Roboto Mono',Menlo,Consolas,monospace;white-space:nowrap}
+.wslist thead th{position:sticky;top:0;z-index:1;background:#f0f0f0;border-right:1px solid #d9d9d9;border-bottom:1px solid #c9c9c9;text-align:left;font:500 12px 'Segoe UI',Roboto,Arial,sans-serif;padding:3px 6px;color:#222}
+.wslist td{padding:1px 6px;border-right:1px solid rgba(0,0,0,.04);overflow:hidden;text-overflow:ellipsis}
+.wslist th:nth-child(1){width:46px}.wslist th:nth-child(2){width:84px}.wslist th:nth-child(3),.wslist th:nth-child(4){width:104px}.wslist th:nth-child(5){width:70px}.wslist th.len{width:64px}
+.wslist tr.tcp{background:#e7e6ff}
+.wslist tr.udp{background:#daeeff}
+.wslist tr.hl7{background:#e4ffc7}
+.wslist tr.ack{background:#d4f5c0}
+.wslist tr.grey{background:#ececec;color:#555;font-style:italic}
+.wslist tr.bad{background:#1b1b1b;color:#ff5f5f}
+.wslist tr.sel{background:#2f6fd0 !important;color:#fff !important}
+.wsdet{overflow:auto;padding:3px 6px;border-bottom:3px double #c9c9c9;font:12px 'Roboto Mono',Menlo,Consolas,monospace}
+.wsdet details{margin:0}
+.wsdet summary{cursor:pointer;padding:1px 0;white-space:nowrap}
+.wsdet details>div{padding-left:22px;color:#333;white-space:nowrap}
+.wsdet .none{margin:6px 0;color:#777;font-family:'Segoe UI',Roboto,Arial,sans-serif}
+.wshex{margin:0;overflow:auto;padding:4px 8px;font:12px/1.45 'Roboto Mono',Menlo,Consolas,monospace;color:#1b1f24;background:#fff}
+.wsstat{display:flex;align-items:center;gap:16px;padding:3px 8px;background:#f0f0f0;border-top:1px solid #c9c9c9;white-space:nowrap;overflow:hidden}
+.wsstat .net{margin-left:auto;color:#56606e}.wsstat .net.ok{color:#1f7a3a}.wsstat .net.erro{color:#c0261e}.wsstat .net.local{color:#a07a00}
+.wsstat .dot{flex:0 0 10px;display:inline-block;width:10px;height:10px;border-radius:50%;background:#1f9a45}
+.wsstat .dot.go{animation:wsp 1s ease-out}
+@keyframes wsp{0%{box-shadow:0 0 0 0 rgba(31,154,69,.7)}100%{box-shadow:0 0 0 7px rgba(31,154,69,0)}}
+body.wsoff .wsstat .dot{background:#a0a8b5}
+@media (max-width:760px){.wsmenu span{display:none}.wslist td:nth-child(2),.wslist th:nth-child(2),.wslist .len{display:none}.wstool .chk{display:none}}

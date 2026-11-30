@@ -122,6 +122,9 @@
       if (h.length > KEEP) h.splice(0, h.length - KEEP);
       meta[x.bed] = { name: x.name, pid: x.pid, last: m.t, raw: x.raw };
     });
+    // Confirma a receção à Gateway (ACK HL7), como um sistema real.
+    const ids = m.beds.map(x => x.id).filter(Boolean);
+    if (ids.length) S.send({ k: 'ack', ids });
     save(); render();
   });
 
