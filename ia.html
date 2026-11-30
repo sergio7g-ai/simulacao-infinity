@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>IA na Dräger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: formação interna, tom de colega
+   IDEA o modelo de PowerPoint dos Global Services, tornado interativo
+   PICTURE em cada cena, uma peça grande: mapa, fluxo, número ou cartões
+   COLOUR branco, azul-marinho Dräger #002766, azul #0091F7, azul claro #6ECDFF, cinzas do tema
+   TYPE Draeger Pangea quando existir no PC, senão Inter
+   LAYOUT título em duas linhas em cima à esquerda, peça por baixo; separadores a azul-marinho */
+:root{
+  --vw:1vw;--vh:1vh;
+  color-scheme:light;
+  --navy:#002766;      /* 15.6:1 sobre branco */
+  --blue:#0091F7;      /* títulos grandes e interação: 3.4:1, só em texto ≥ 24px ou negrito */
+  --blueTx:#0072c6;    /* azul para texto pequeno: 5.0:1 */
+  --sky:#6ECDFF;
+  --ice:#EDF6FD;
+  --grey:#5A646E;      /* 6.1:1 */
+  --grey2:#878C91;
+  --line:#CDD2D7;
+  --orange:#E8731A;    /* atenção, humano: só em fundos e bordos */
+  --ink:#1E1E1E;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --r:4px;
+  --gut:max(calc(6*var(--vw)),16px);
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:#fff;color:var(--navy);
+  font:400 18px/1.5 'Draeger Pangea Text','Inter',Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{height:100dvh;overflow:hidden;transition:background .3s}
+#deck{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100dvh;width:100%;position:relative}
+/* ecrãs de apresentação: o deck tem sempre pelo menos 1000×560 lógicos e é escalado até encher o ecrã */
+body.fit #deck{position:absolute;left:0;top:0;width:var(--dw);height:var(--dh);transform:scale(var(--s));transform-origin:0 0}
+button,a{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.logo{display:block;fill:currentColor}
+
+/* ---------- palco ---------- */
+.stage{position:relative;overflow:hidden}
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;overflow:auto;
+  padding:clamp(28px,calc(6*var(--vh)),64px) var(--gut) clamp(20px,calc(4*var(--vh)),40px);
+  opacity:0;visibility:hidden;transform:translateX(20px);
+  transition:opacity .4s var(--ease),transform .4s var(--ease),visibility 0s .4s}
+.scene.cur{opacity:1;visibility:visible;transform:none;transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.scene.past{transform:translateX(-20px)}
+.scene.dark{background:var(--navy);color:#fff}
+.body{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:1240px;margin:0 auto;padding-top:clamp(16px,calc(3*var(--vh)),32px)}
+
+/* título em duas linhas, como no modelo */
+.tt{margin:0;width:100%;max-width:1240px;margin-inline:auto;font-weight:400;font-size:clamp(28px,calc(3.4*var(--vw)),46px);line-height:1.12;letter-spacing:-.01em}
+.tt span{display:block;color:var(--blue)}
+.dark .tt span{color:var(--sky)}
+.lead{font-size:clamp(19px,calc(1.8*var(--vw)),24px);line-height:1.4;color:var(--grey);max-width:36em;margin:clamp(16px,calc(3*var(--vh)),28px) 0 0;font-weight:300}
+.lead strong{color:var(--navy);font-weight:500}
+.dark .lead{color:#c9d6ea}
+.src{font-size:13px;color:var(--grey);margin:clamp(16px,calc(3*var(--vh)),28px) 0 0;max-width:1240px;margin-inline:auto;width:100%}
+.dark .src{color:#a9b8d0}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:2px;background:var(--orange);color:#fff;font-weight:500;vertical-align:middle}
+.b{color:var(--blue)}
+
+/* revelação por passo */
+.rv{opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.rv.on{opacity:1;transform:none;pointer-events:auto}
+.flip{display:grid}
+.flip>*{grid-area:1/1;transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.flip>.off{opacity:0;transform:translateY(8px);pointer-events:none;visibility:hidden}
+
+/* ---------- 1. capa ---------- */
+.s-cover{padding:0;background:var(--sky)}
+.cover{position:relative;flex:1;overflow:hidden;background:linear-gradient(135deg,#7fd4ff,#4fb8f2)}
+.words{position:absolute;inset:0;width:100%;height:100%}
+.words text{font-family:inherit;font-weight:600;fill:#fff;fill-opacity:.32}
+.words text.ia{fill-opacity:.9;font-weight:600}
+.cbox{position:absolute;right:clamp(16px,calc(8*var(--vw)),140px);bottom:clamp(40px,calc(12*var(--vh)),120px);width:min(560px,calc(100% - 32px));
+  background:var(--navy);color:#fff;padding:clamp(24px,calc(3*var(--vw)),40px)}
+.cbox h1{margin:0;font-weight:400;font-size:clamp(28px,calc(3.4*var(--vw)),44px);line-height:1.12;letter-spacing:-.01em}
+.cbox .dash{width:36px;height:3px;background:#fff;margin:20px 0}
+.cbox p{margin:0;font-size:16px;color:#d5e0f0}
+.cbox .q{font-size:clamp(26px,calc(3*var(--vw)),40px)}
+
+/* ---------- separador ---------- */
+.s-div .body{justify-content:center}
+.s-div .num{font-size:clamp(28px,calc(3*var(--vw)),40px);font-weight:300;margin:0 0 clamp(24px,calc(5*var(--vh)),48px)}
+.s-div h2{margin:0;font-weight:400;font-size:clamp(32px,calc(4.2*var(--vw)),58px);line-height:1.12;max-width:18em}
+
+/* ---------- segmentado ---------- */
+.seg{display:inline-flex;border:1px solid var(--navy);margin-bottom:clamp(20px,calc(4*var(--vh)),36px);align-self:flex-start}
+.seg button{padding:10px 24px;min-height:44px;font-size:17px}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.big{font-size:clamp(30px,calc(4.2*var(--vw)),58px);line-height:1.1;font-weight:400;letter-spacing:-.015em;margin:0;max-width:18em}
+
+/* ---------- 3. mapa ---------- */
+.map{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,calc(5*var(--vw)),72px);align-items:center}
+.orbit{position:relative;aspect-ratio:1.25;width:100%;max-height:calc(52*var(--vh))}
+.orbit svg{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;transform:translate(-50%,-50%);padding:10px 18px;min-height:44px;background:#fff;border:1px solid var(--navy);
+  font-size:clamp(15px,calc(1.4*var(--vw)),19px);white-space:nowrap;transition:background .2s,color .2s}
+.node:hover{background:var(--ice)}
+.node[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.node.core{padding:20px 34px;font-size:clamp(22px,calc(2.4*var(--vw)),32px);background:var(--navy);color:#fff}
+.node.core[aria-pressed=true]{background:var(--blue)}
+.detail{min-height:8em;border-left:3px solid var(--blue);padding-left:24px}
+.detail h3{margin:0 0 10px;font-weight:500;font-size:clamp(26px,calc(2.6*var(--vw)),36px);color:var(--blue)}
+.detail p{margin:0;font-size:clamp(18px,calc(1.6*var(--vw)),22px);color:var(--grey)}
+.hint{font-size:14px;color:var(--grey);margin-top:20px}
+
+/* ---------- 4. vídeo ---------- */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,calc(2*var(--vw)),28px);margin:clamp(20px,calc(4*var(--vh)),36px) 0}
+.vs>div{padding:clamp(20px,calc(2.4*var(--vw)),32px);background:var(--ice)}
+.vs>div.on{background:var(--navy);color:#fff}
+.vs b{display:block;font-size:22px;font-weight:500;margin-bottom:6px}
+.vs p{margin:0;color:var(--grey)}
+.vs .on p{color:#d5e0f0}
+.btn{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;padding:14px 28px;min-height:48px;background:var(--blue);color:#fff;
+  text-decoration:none;font-weight:500;font-size:18px;transition:background .2s}
+.btn:hover{background:#0072c6}
+.dark .btn{background:#fff;color:var(--navy)}
+.note{font-size:15px;color:var(--grey);margin:12px 0 0}
+
+/* ---------- fluxos ---------- */
+.flow{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:clamp(16px,calc(3*var(--vh)),28px) 0}
+.chip{padding:14px 22px;background:var(--ice);font-size:clamp(17px,calc(1.8*var(--vw)),24px);font-weight:500;border:1px solid transparent}
+.chip.ai{background:var(--blue);color:#fff}
+.chip.end{background:var(--navy);color:#fff}
+.flow.sm .chip{font-size:clamp(15px,calc(1.4*var(--vw)),19px);padding:12px 16px}
+.arr{color:var(--grey2);font-size:22px}
+.flow>*{opacity:0;transform:translateX(-8px);animation:inx .4s var(--ease) forwards}
+.flow>*:nth-child(2){animation-delay:.07s}.flow>*:nth-child(3){animation-delay:.14s}.flow>*:nth-child(4){animation-delay:.21s}
+.flow>*:nth-child(5){animation-delay:.28s}.flow>*:nth-child(6){animation-delay:.35s}.flow>*:nth-child(7){animation-delay:.42s}
+.flow>*:nth-child(8){animation-delay:.49s}.flow>*:nth-child(9){animation-delay:.56s}
+@keyframes inx{to{opacity:1;transform:none}}
+
+/* ---------- cartões (CAIA, exercício, técnico, hoje/amanhã) ---------- */
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,calc(1.6*var(--vw)),24px)}
+.card{display:flex;flex-direction:column;gap:10px;padding:clamp(18px,calc(2*var(--vw)),28px);background:var(--ice);border-top:4px solid var(--line);
+  transition:opacity .25s,background .25s,border-color .25s;min-height:190px}
+.card .n{font-size:14px;color:var(--grey)}
+.card b{font-size:clamp(21px,calc(2*var(--vw)),27px);font-weight:500;line-height:1.2}
+.card p{margin:0;color:var(--grey);font-size:17px}
+.some .card:not(.on){opacity:.45}
+.card.on{border-top-color:var(--blue)}
+.card.k1.on{border-top-color:var(--navy)}
+.card.k3.on{border-top-color:var(--orange)}
+.card.k3.on b{color:var(--navy)}
+.card svg.ic{width:40px;height:40px;stroke:var(--blue);fill:none;stroke-width:1.6}
+.limits{margin-top:clamp(16px,calc(3*var(--vh)),24px);color:var(--grey);font-size:17px}
+.limits span{display:inline-block;margin:4px 6px 0 0;padding:3px 12px;background:var(--ice);color:var(--navy)}
+.qc q{font-size:clamp(19px,calc(1.7*var(--vw)),23px);line-height:1.35;quotes:"«" "»";color:var(--navy)}
+.qc .ans{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;font-size:16px;color:var(--grey)}
+.qc .ans b{display:block;font-size:20px;margin-bottom:2px;color:var(--navy)}
+.qc .hid{font-style:italic}
+.qc:not(.on) .val{display:none}
+.qc.on .hid{display:none}
+.qc{min-height:240px}
+.tree{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.tree span{padding:3px 9px;background:#fff;border:1px solid var(--line)}
+.tree i{font-style:normal;color:var(--grey2)}
+
+/* ---------- 9. demo ---------- */
+.live{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:#fff;background:var(--orange);padding:4px 12px;align-self:flex-start;margin-bottom:20px}
+.live i{width:9px;height:9px;border-radius:50%;background:#fff;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.aside{margin-top:clamp(24px,calc(5*var(--vh)),48px);padding:20px 24px;border-left:3px solid var(--sky);color:#c9d6ea;font-size:17px;max-width:40em}
+.aside b{color:#fff;font-weight:500}
+
+/* ---------- números ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:clamp(16px,calc(2*var(--vw)),32px);margin-top:clamp(20px,calc(4*var(--vh)),40px)}
+.kpi b{display:block;font-size:clamp(44px,calc(6*var(--vw)),88px);font-weight:300;line-height:1;color:var(--blue);letter-spacing:-.02em;white-space:nowrap}
+.kpi span{display:block;margin-top:8px;color:var(--grey);font-size:18px}
+.split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,calc(4*var(--vw)),56px);align-items:stretch;margin-top:clamp(20px,calc(4*var(--vh)),40px)}
+.panel{background:var(--navy);color:#fff;padding:clamp(20px,calc(2.4*var(--vw)),36px);display:flex;flex-direction:column;justify-content:center;gap:10px}
+.panel p{margin:0;color:#d5e0f0}
+.panel b{font-size:clamp(34px,calc(4*var(--vw)),56px);font-weight:300;color:var(--sky);line-height:1;white-space:nowrap}
+.bar{display:flex;height:56px;margin-top:20px;font-size:15px;font-weight:500;color:#fff}
+.bar div{display:flex;align-items:center;padding:0 14px;white-space:nowrap;overflow:hidden;transition:flex-grow .6s var(--ease)}
+.bar .t{background:var(--blue)}.bar .l{background:var(--navy)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:10px;color:var(--grey);font-size:16px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px}
+.list{margin:clamp(16px,calc(3*var(--vh)),28px) 0 0;padding:0;list-style:none;display:grid;gap:12px;max-width:44em}
+.list li{padding-left:22px;position:relative;font-size:clamp(17px,calc(1.6*var(--vw)),21px)}
+.list li::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:8px;background:var(--blue)}
+
+/* ---------- 16. serviços ligados ---------- */
+.svc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:clamp(20px,calc(4*var(--vh)),36px)}
+.svc div{background:var(--ice);padding:18px 16px;font-weight:500;font-size:clamp(15px,calc(1.4*var(--vw)),19px);border-top:4px solid var(--blue);min-height:96px}
+.cta{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:clamp(24px,calc(5*var(--vh)),44px)}
+
+/* ---------- rodapé com traçado de progresso ---------- */
+.foot{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:20px;
+  padding:4px var(--gut) calc(6px + env(safe-area-inset-bottom,0px));background:#fff;color:var(--navy);border-top:1px solid var(--line);transition:background .3s,color .3s}
+.foot.dark{background:var(--navy);color:#fff;border-top-color:#1b3d7a}
+.ecgbar{position:relative;height:48px}
+.ecgbar svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ecgbar .bg{stroke:var(--line);stroke-width:1.6;fill:none}
+.foot.dark .ecgbar .bg{stroke:#28477f}
+.ecgbar .fg{stroke:var(--blue);stroke-width:2.2;fill:none;transition:stroke-dashoffset .6s var(--ease)}
+.foot.dark .ecgbar .fg{stroke:var(--sky)}
+.ticks{position:absolute;inset:0;display:flex}
+.ticks button{flex:1;height:100%}
+.ticks button:hover{background:rgba(0,145,247,.06)}
+.pg{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.foot .logo{width:72px;height:auto}
+
+/* ---------- índice ---------- */
+kbd{font:inherit;font-size:.9em;padding:1px 7px;border:1px solid #5a77ad}
+
+/* ---------- composições editoriais (sem grelhas de cartões) ---------- */
+.k{margin:0 0 8px;font-size:15px;color:var(--grey)}
+.dark .k{color:#a9b8d0}
+.say{margin:0;font-size:clamp(22px,calc(2.4*var(--vw)),32px);line-height:1.3;font-weight:300}
+.what{margin:0 0 20px;font-size:17px;line-height:1.45;color:var(--grey);max-width:30em}
+.what strong{color:var(--navy);font-weight:500}
+.say em{font-style:normal;color:var(--blue);font-weight:400}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.duo>div{padding:8px clamp(20px,calc(3*var(--vw)),48px) 8px 0}
+.duo>div+div{border-left:1px solid var(--line);padding-left:clamp(20px,calc(3*var(--vw)),48px)}
+.duo>div:not(.on) .say{color:var(--grey2)}
+.duo .on .say{color:var(--navy);font-weight:400}
+.fork{display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,.45fr) minmax(0,1.2fr);align-items:stretch;min-height:clamp(230px,calc(36*var(--vh)),300px)}
+.fork .fq{align-self:center}
+.lw{position:relative}
+.lines{position:absolute;inset:0;width:100%;height:100%}
+.lines path{fill:none;vector-effect:non-scaling-stroke}
+.lines .base{stroke:var(--line);stroke-width:2}
+.lines .hot{stroke:var(--blue);stroke-width:3.5;opacity:0;transition:opacity .35s}
+.lines .h3{stroke:var(--orange)}
+.lines .hot.lit{opacity:1}
+.routes{display:grid;grid-auto-rows:1fr}
+.route{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:6px 0 6px 18px;border-left:3px solid transparent;transition:border-color .25s,opacity .25s}
+.route b{font-size:clamp(21px,calc(2*var(--vw)),28px);font-weight:500}
+.route span{color:var(--grey);font-size:16px;line-height:1.35}
+.route.on{border-left-color:var(--blue)}
+.route.r3.on{border-left-color:var(--orange)}
+.routes.some .route:not(.on){opacity:.4}
+.limits{max-width:44em;margin-top:clamp(20px,calc(4*var(--vh)),36px)}
+.quiz .qq{margin:0;font-size:clamp(28px,calc(3.6*var(--vw)),48px);line-height:1.2;font-weight:300;max-width:22em;color:var(--navy)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:clamp(20px,calc(4*var(--vh)),36px) 0 0;font-size:clamp(19px,calc(1.8*var(--vw)),24px);color:var(--grey2)}
+.opts span{padding-bottom:4px;border-bottom:3px solid transparent}
+.opts .pick{color:var(--navy);font-weight:500;border-bottom-color:var(--blue)}
+.why{margin:14px 0 0;color:var(--grey);font-size:18px;max-width:36em}
+.day{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,calc(3*var(--vw)),48px);padding-top:28px}
+.day::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:var(--line)}
+.stop{position:relative;transition:opacity .3s}
+.stop::before{content:"";position:absolute;left:0;top:-28px;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--line);transition:background .3s,border-color .3s}
+.stop.lit::before{background:var(--blue);border-color:var(--blue)}
+.stop b{display:block;font-size:clamp(22px,calc(2.1*var(--vw)),30px);font-weight:500;line-height:1.2;margin-bottom:8px}
+.stop p:last-child{margin:0;color:var(--grey);font-size:17px}
+.day.some .stop:not(.lit){opacity:.35}
+.ramp{position:relative;height:clamp(70px,calc(14*var(--vh)),130px)}
+.ramp svg{position:absolute;inset:0;width:100%;height:100%}
+.ramp path{fill:none;vector-effect:non-scaling-stroke}
+.ramp .base{stroke:var(--line);stroke-width:2;stroke-dasharray:4 5}
+.ramp .hot{stroke:var(--blue);stroke-width:3;opacity:0;transition:opacity .35s}
+.ramp .hot.lit{opacity:1}
+.dots i{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;border:2px solid var(--line);transition:background .3s,border-color .3s}
+.dots i.lit{background:var(--blue);border-color:var(--blue)}
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,calc(3*var(--vw)),48px);margin-top:16px}
+.steps3>div{transition:opacity .3s}
+.steps3 b{display:block;font-size:clamp(22px,calc(2.1*var(--vw)),30px);font-weight:500;margin-bottom:6px}
+.steps3 p:last-child{margin:0;color:var(--grey);font-size:17px}
+.steps3.some>div:not(.lit){opacity:.35}
+.verbs{margin:0;font-size:clamp(32px,calc(4.4*var(--vw)),60px);line-height:1.15;font-weight:300;letter-spacing:-.015em;max-width:16em}
+.verbs span{color:var(--blue)}
+.verbs em{font-style:normal;font-weight:500}
+@media (max-width:820px){
+  .duo,.day,.steps3{grid-template-columns:1fr}
+  .duo>div+div{border-left:0;border-top:1px solid var(--line);padding:20px 0 0;margin-top:12px}
+  .fork{grid-template-columns:1fr;height:auto}
+  .lw{display:none}
+  .routes{margin-top:16px;gap:12px}
+  .ramp{display:none}
+  .day::before{display:none}
+  .stop::before{position:static;display:block;margin-bottom:8px}
+}
+
+/* ---------- telemóvel ---------- */
+@media (max-width:820px){
+  html,body{font-size:16px}
+  .body{justify-content:flex-start}
+  .map,.split,.vs{grid-template-columns:1fr}
+  .orbit{max-height:none;aspect-ratio:1.1}
+  .grid3{grid-template-columns:1fr}
+  .card,.qc{min-height:0}
+  .svc{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .foot{gap:12px}
+  .cbox{right:16px;bottom:40px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .flow>*{opacity:1;transform:none}
+  .scene,.scene.past,.rv{transform:none}
+}
+</style>
+</head>
+<body>
+<div id="deck">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="dlogo" viewBox="0 0 578.42 223.91"><path d="M512.66 183.69 548.22 183.69 548.22 92.52C548.22 85.82 548.22 83.8 549.56 81.79 551.57 77.1 556.94 74.42 563.65 74.42 569.69 74.42 573.72 75.76 578.41 79.11L578.41 52.29C538.82 52.96 526.07 55.64 512.65 66.37L512.65 183.69ZM436.16 114.64 436.16 87.82C436.16 77.76 440.86 72.4 450.92 72.4 460.31 72.4 465.68 77.76 465.68 87.15L465.68 114.64 436.16 114.64ZM501.25 135.42 501.25 84.47C501.25 63.02 489.84 52.96 465.69 52.96L436.17 52.96C423.42 52.96 418.05 54.3 411.34 59.66 404.63 65.69 400.6 74.41 400.6 84.46L400.6 152.17C400.6 161.55 403.28 168.26 409.32 174.96 416.03 181.67 422.07 183.67 436.16 183.67L500.58 183.67 500.58 156.85C482.46 162.21 471.72 163.56 458.3 163.56 442.87 163.56 436.16 160.21 436.16 151.49L436.16 135.4 501.25 135.4ZM326.79 175.64C326.79 165.59 331.49 160.22 341.55 160.22 351.61 160.22 356.98 165.58 356.98 175.64L356.98 190.39C356.98 199.1 351.61 204.47 342.22 204.47 332.15 204.47 326.79 199.11 326.79 190.39L326.79 175.64ZM392.55 172.29C392.55 162.24 390.54 155.53 385.17 149.5 378.46 142.13 371.08 140.11 356.99 140.11L327.47 140.11C314.05 140.11 308.68 141.45 301.97 146.81 295.26 152.84 291.23 162.23 291.23 172.28L291.23 191.72C291.23 201.11 294.58 209.15 299.95 214.51 306.66 221.88 312.7 223.89 327.46 223.89L356.98 223.89C369.73 223.89 375.77 222.55 382.48 217.19 389.19 211.16 392.55 203.78 392.55 191.71L392.55 172.27ZM326.79 86.48C326.79 77.77 332.16 72.4 342.22 72.4 352.28 72.4 357.65 77.76 357.65 86.48L357.65 101.9C357.65 110.61 351.61 115.98 342.22 115.98 332.15 115.98 326.79 110.62 326.79 101.9L326.79 86.48ZM389.87 52.96 326.79 52.96C314.71 52.96 310.02 54.3 303.3 59.66 296.59 65.69 293.23 74.41 293.23 84.46L293.23 103.9C293.23 111.94 295.91 119.99 301.28 126.02 307.99 133.39 313.36 135.4 326.78 135.4L355.64 135.4C368.39 135.4 373.76 133.39 379.8 128.7 386.51 122.67 389.87 114.62 389.87 103.9L389.87 52.95ZM246.94 162.9 231.51 162.9C225.47 162.9 220.77 160.89 218.09 156.19 216.75 154.18 216.75 153.51 216.75 147.48L216.75 135.41C216.75 125.35 221.45 120.66 231.51 120.66L246.94 120.66 246.94 162.89ZM246.94 99.88 216.07 99.88C203.99 99.88 198.62 101.22 192.58 107.26 185.87 112.62 182.52 120.67 182.52 131.39L182.52 152.17C182.52 161.55 184.53 168.26 189.9 174.29 196.61 181.66 202.65 183.67 216.74 183.67L283.17 183.67 283.17 83.78C283.17 75.07 280.49 67.69 274.45 61.66 267.07 54.28 261.03 52.27 247.61 52.27L193.93 52.27 193.93 79.09C207.35 73.73 216.07 71.72 228.15 71.72 240.9 71.72 246.94 75.74 246.94 84.46L246.94 99.88ZM261.7 0C250.29 0 241.57 8.72 241.57 19.44 241.57 30.84 250.29 39.55 261.7 39.55 272.44 39.55 281.16 30.84 281.16 19.44 281.15 8.72 272.43 0 261.7 0L261.7 0ZM214.05 0C202.65 0 193.92 8.72 193.92 19.44 193.92 30.84 202.64 39.55 214.05 39.55 224.79 39.55 233.51 30.84 233.51 19.44 233.51 8.72 224.79 0 214.05 0L214.05 0ZM120.78 183.69 156.34 183.69 156.34 92.52C156.34 85.82 156.34 83.8 157.68 81.79 159.69 77.1 165.06 74.42 171.77 74.42 177.81 74.42 181.84 75.76 186.53 79.11L186.53 52.29C146.94 52.96 134.19 55.64 120.77 66.37L120.77 183.69ZM0 4.69 0 23.46 57.71 23.46C64.42 23.46 67.78 24.8 71.13 28.15 73.82 31.5 73.82 32.84 73.82 44.91L73.82 141.45C73.82 159.55 70.46 162.9 54.36 162.9L38.26 162.9 38.26 42.24 0 42.24 0 183.69 71.13 183.69C87.91 183.69 92.6 182.35 100.66 174.31 108.04 166.93 109.38 161.57 109.38 140.79L109.38 39.55C109.38 26.81 108.04 22.12 102.67 15.42 95.96 8.04 87.24 4.69 75.16 4.69L0 4.69Z"/></symbol>
+</svg>
+
+<main class="stage" id="stage">
+
+  <!-- 1 capa -->
+  <section class="scene s-cover dark" data-title="Capa" aria-label="Capa">
+    <div class="cover">
+      <svg class="words" id="words" aria-hidden="true"></svg>
+      <div class="cbox">
+        <div class="flip">
+          <div data-show="0">
+            <p>Antes de começar</p>
+            <div class="dash"></div>
+            <h1 class="q">Quem usou IA esta semana, no trabalho?</h1>
+          </div>
+          <div data-show="1">
+            <h1>IA na Dräger e equipamentos ligados</h1>
+            <div class="dash"></div>
+            <p>Formação técnica · Parte 1</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="scene" data-title="De experiência a capacidade">
+    <h2 class="tt">myAI Days 2026<span>A mensagem principal</span></h2>
+    <div class="body">
+      <div class="seg" role="group" aria-label="Comparar">
+        <button data-go="0" aria-pressed="true">Antes</button>
+        <button data-go="1" aria-pressed="false">Agora</button>
+      </div>
+      <div class="flip">
+        <div data-show="0">
+          <p class="big">Experimentar ferramentas.</p>
+          <p class="lead">Cada um testava por conta própria, a ver o que dava.</p>
+        </div>
+        <div data-show="1">
+          <p class="big">Integrar a IA nos <span class="b">processos reais</span>.</p>
+          <p class="lead">Desenvolvimento de produto, operações, saúde, SAP, tradução, programação e automação.
+            <strong>A IA está a tornar-se uma capacidade da empresa, não uma experiência isolada.</strong></p>
+        </div>
+      </div>
+    </div>
+    <p class="src">Fonte: resumo do myAI Days 2026</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="scene" data-title="O mapa das ferramentas">
+    <h2 class="tt">O que já existe<span>Uma plataforma ao centro, várias ferramentas à volta</span></h2>
+    <div class="body">
+      <div class="map">
+        <div class="orbit">
+          <svg viewBox="0 0 125 100" preserveAspectRatio="none" aria-hidden="true">
+            <g stroke="#CDD2D7" stroke-width=".3">
+              <line x1="62.5" y1="50" x2="62.5" y2="12"/><line x1="62.5" y1="50" x2="108" y2="32"/><line x1="62.5" y1="50" x2="102" y2="80"/>
+              <line x1="62.5" y1="50" x2="23" y2="80"/><line x1="62.5" y1="50" x2="17" y2="32"/>
+            </g>
+          </svg>
+          <button class="node core" style="left:50%;top:50%" data-go="1">GAIA</button>
+          <button class="node" style="left:50%;top:12%" data-go="2">DrägerGPT</button>
+          <button class="node" style="left:86%;top:32%" data-go="3">Copilot</button>
+          <button class="node" style="left:82%;top:80%" data-go="4">LaLaMo</button>
+          <button class="node" style="left:18%;top:80%" data-go="5">Data Platform</button>
+          <button class="node" style="left:14%;top:32%" data-go="6">SAP + IA</button>
+        </div>
+        <div>
+          <div class="detail flip" aria-live="polite">
+            <div data-show="0"><h3>Toca numa peça</h3><p>Cada uma tem um papel diferente. O GAIA é o que liga as outras.</p></div>
+            <div data-show="1"><h3>GAIA</h3><p>A plataforma no centro da estratégia de IA. Tem um catálogo de modelos e é onde se constroem assistentes e agentes.</p></div>
+            <div data-show="2"><h3>DrägerGPT</h3><p>O assistente de IA interno da Dräger, uma espécie de ChatGPT da casa. Escreves em linguagem normal e ele ajuda a resumir, redigir, traduzir e tirar dúvidas. Já está em uso há um ano.</p></div>
+            <div data-show="3"><h3>Microsoft Copilot</h3><p>A IA dentro das ferramentas do dia a dia: correio, Teams, documentos.</p></div>
+            <div data-show="4"><h3>LaLaMo</h3><p>Tradução automática.</p></div>
+            <div data-show="5"><h3>Data Platform</h3><p>Onde os dados da empresa se juntam. Sem dados fiáveis, as outras peças não servem de muito.</p></div>
+            <div data-show="6"><h3>SAP + IA</h3><p>IA aplicada aos processos que já correm em SAP.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="scene" data-title="DrägerGPT vs tradicional">
+    <h2 class="tt">Um caso concreto: Evita<span>A mesma dúvida, dois caminhos</span></h2>
+    <div class="body">
+      <div class="duo">
+        <div>
+          <p class="k">Como fazemos hoje</p>
+          <p class="say">Abrir o portal, procurar o manual, encontrar o capítulo, ler até dar com a página certa.</p>
+        </div>
+        <div class="on">
+          <p class="k">Com o DrägerGPT</p>
+          <p class="say">Escrever a dúvida como a dirias a um colega, e partir da resposta.</p>
+        </div>
+      </div>
+      <p style="margin:clamp(20px,calc(4*var(--vh)),36px) 0 0"><a class="btn" target="_blank" rel="noopener"
+         href="https://draeger.sharepoint.com/sites/012660/_layouts/15/stream.aspx?id=%2Fsites%2F012660%2FSiteAssets%2FDraegerGPT%5Fvs%5Ftraditional%5FEvita%20%2Emp4">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>
+        Ver o vídeo</a></p>
+      <p class="note">Abre no SharePoint da Dräger, com sessão iniciada na rede da empresa.</p>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="scene" data-title="De chatbot a agente">
+    <h2 class="tt">Agentic AI<span>De responder a fazer</span></h2>
+    <div class="body">
+      <div class="seg" role="group" aria-label="Comparar">
+        <button data-go="0" aria-pressed="true">Chatbot</button>
+        <button data-go="1" aria-pressed="false">Agente</button>
+      </div>
+      <div class="flip">
+        <div data-show="0">
+          <p class="big">Perguntas. Ele responde.</p>
+          <div class="flow"><span class="chip">Utilizador</span><span class="arr">→</span><span class="chip ai">Chatbot</span><span class="arr">→</span><span class="chip end">Resposta</span></div>
+          <p class="lead">O resto do trabalho continua do teu lado.</p>
+        </div>
+        <div data-show="1">
+          <p class="big">Pedes um resultado. Ele vai buscá-lo.</p>
+          <div class="flow"><span class="chip">Utilizador</span><span class="arr">→</span><span class="chip ai">Agente</span><span class="arr">→</span><span class="chip">Sistemas</span><span class="arr">→</span><span class="chip end">Resultado</span></div>
+          <p class="lead">O agente consulta os sistemas, junta o que precisa e devolve trabalho feito, não só texto.</p>
+        </div>
+      </div>
+    </div>
+    <p class="src">Fonte: myAI Days 2026, sessões sobre Agentic AI</p>
+  </section>
+
+  <!-- 6 -->
+  <section class="scene" data-title="CAIA: IA com limites">
+    <h2 class="tt">Projeto CAIA<span>A IA que sabe quando não responder</span></h2>
+    <div class="body">
+      <div class="fork">
+        <div class="fq">
+          <p class="what">O CAIA é um assistente clínico para a <strong>avaliação pré-operatória</strong>. O doente responde por palavras suas e o CAIA organiza a informação: «Tomo metoprolol» passa a um campo de medicação. Quando tem dúvidas, pergunta: «Quis dizer Metoprolol?»</p>
+          <p class="say">Chega uma pergunta.<br>Antes de responder, o CAIA decide <em>por onde</em> ela vai.</p>
+        </div>
+        <div class="lw"><svg class="lines" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+          <path class="base" d="M0 150 C50 150 50 50 100 50"/><path class="base" d="M0 150 L100 150"/><path class="base" d="M0 150 C50 150 50 250 100 250"/>
+          <path class="hot" data-lit="1" d="M0 150 C50 150 50 50 100 50"/><path class="hot" data-lit="2" d="M0 150 L100 150"/><path class="hot h3" data-lit="3" d="M0 150 C50 150 50 250 100 250"/>
+        </svg></div>
+        <div class="routes">
+          <button class="route" data-go="1"><b>Já está respondida</b><span>Usa a FAQ aprovada. A resposta é sempre a mesma.</span></button>
+          <button class="route" data-go="2"><b>Está nos documentos</b><span>Vai procurar (RAG) e mostra de onde tirou a resposta.</span></button>
+          <button class="route r3" data-go="3"><b>Há risco clínico</b><span>Não responde. Passa a um especialista.</span></button>
+        </div>
+      </div>
+      <p class="limits rv" data-step="4">E diz sempre o que foi escrito pela IA. Porquê tanto cuidado? MDR, EU AI Act, custos, alucinações e, acima de tudo, o risco para o doente.</p>
+    </div>
+    <p class="src">Fonte: apresentação CAIA, A. Oestreich e M.-L. Shibata, myAI Days 2026</p>
+  </section>
+
+  <!-- 7 -->
+  <section class="scene" data-title="A mesma regra no serviço">
+    <h2 class="tt">Agora vocês<span>Para onde mandavam esta pergunta?</span></h2>
+    <div class="body">
+      <div class="flip quiz">
+        <div data-show="0">
+          <p class="k">Pergunta 1 de 3 <span class="tag">exemplo ilustrativo</span></p>
+          <p class="qq">«Qual é o intervalo de manutenção preventiva deste equipamento?»</p>
+          <p class="opts"><span class="">FAQ</span><span class="">Procura com fontes</span><span class="">Humano</span></p>
+          <p class="why">Pensem uns segundos antes de eu mostrar.</p>
+        </div>
+        <div data-show="1">
+          <p class="k">Pergunta 1 de 3 <span class="tag">exemplo ilustrativo</span></p>
+          <p class="qq">«Qual é o intervalo de manutenção preventiva deste equipamento?»</p>
+          <p class="opts"><span class="pick">FAQ</span><span class="">Procura com fontes</span><span class="">Humano</span></p>
+          <p class="why">Está definido. A resposta não muda de pessoa para pessoa.</p>
+        </div>
+        <div data-show="2">
+          <p class="k">Pergunta 2 de 3 <span class="tag">exemplo ilustrativo</span></p>
+          <p class="qq">«Este código de erro já apareceu noutros equipamentos? O que resolveu?»</p>
+          <p class="opts"><span class="">FAQ</span><span class="">Procura com fontes</span><span class="">Humano</span></p>
+          <p class="why">Pensem uns segundos antes de eu mostrar.</p>
+        </div>
+        <div data-show="3">
+          <p class="k">Pergunta 2 de 3 <span class="tag">exemplo ilustrativo</span></p>
+          <p class="qq">«Este código de erro já apareceu noutros equipamentos? O que resolveu?»</p>
+          <p class="opts"><span class="">FAQ</span><span class="pick">Procura com fontes</span><span class="">Humano</span></p>
+          <p class="why">Junta Service Bulletins e histórico, e mostra de onde veio cada pista.</p>
+        </div>
+        <div data-show="4">
+          <p class="k">Pergunta 3 de 3 <span class="tag">exemplo ilustrativo</span></p>
+          <p class="qq">«O ventilador está num doente e dá um alarme técnico intermitente. Posso continuar?»</p>
+          <p class="opts"><span class="">FAQ</span><span class="">Procura com fontes</span><span class="">Humano</span></p>
+          <p class="why">Pensem uns segundos antes de eu mostrar.</p>
+        </div>
+        <div data-show="5">
+          <p class="k">Pergunta 3 de 3 <span class="tag">exemplo ilustrativo</span></p>
+          <p class="qq">«O ventilador está num doente e dá um alarme técnico intermitente. Posso continuar?»</p>
+          <p class="opts"><span class="">FAQ</span><span class="">Procura com fontes</span><span class="pick">Humano</span></p>
+          <p class="why">Há um doente em jogo. A IA ajuda a preparar, mas quem decide é uma pessoa.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section class="scene" data-title="O que chega ao técnico">
+    <h2 class="tt">Field service<span>Um dia normal, com uma ajuda a mais</span></h2>
+    <div class="body">
+      <div class="day">
+        <div class="stop" data-lit="1">
+          <p class="k">Antes de sair</p>
+          <b>O briefing já está feito</b>
+          <p>O resumo da intervenção chega antes de chegares ao cliente e está contigo junto ao equipamento. Não começas do zero.</p>
+        </div>
+        <div class="stop" data-lit="2">
+          <p class="k">Em frente ao equipamento</p>
+          <b>Perguntas como a um colega</b>
+          <p>A resposta vem dos manuais, dos Service Bulletins e dos troubleshooting guides, com a fonte à vista.</p>
+        </div>
+        <div class="stop" data-lit="3">
+          <p class="k">Quando a solução não aparece</p>
+          <b>Ajuda na decisão</b>
+          <p>Retiras os logs do equipamento e envias ao agente. Juntos definem os próximos testes e passos, e aprendem os dois com o caso.</p>
+        </div>
+      </div>
+    </div>
+    <p class="src">Fonte: myAI Days 2026, aplicações para field service</p>
+  </section>
+
+  <!-- 9 -->
+  <section class="scene dark" data-title="Demonstração ao vivo">
+    <div class="body">
+      <span class="live"><i aria-hidden="true"></i>Ao vivo</span>
+      <h2 class="tt" style="font-size:clamp(34px,4.6vw,64px);margin:0">Um agente que estou a construir<span>no GAIA</span></h2>
+      <p class="lead">Vamos sair dos slides por uns minutos.</p>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section class="scene" data-title="Dados confiáveis">
+    <h2 class="tt">O ponto que fica<span>«A IA só é útil quando os dados são confiáveis.»</span></h2>
+    <div class="body">
+      <p class="lead" style="margin-top:0">E os dados dos nossos equipamentos fazem este caminho:</p>
+      <div class="flow sm" id="path"></div>
+      <p class="lead rv" data-step="1"><strong>Só que este caminho só existe se o equipamento estiver ligado.</strong> E isso depende muito de vocês.</p>
+    </div>
+    <p class="src">Fontes: myAI Days 2026; Services Solution Development &amp; Connected Services, Global Services, nov. 2026</p>
+  </section>
+
+  <!-- 11 separador -->
+  <section class="scene dark s-div" data-title="02 Equipamentos ligados">
+    <div class="body">
+      <p class="num">02</p>
+      <h2>Porque é que um equipamento ligado vale mais do que um desligado</h2>
+    </div>
+  </section>
+
+  <!-- 12 -->
+  <section class="scene" data-title="76 versões de software">
+    <h2 class="tt">Manutenção de software<span>O problema começa por saber o que existe</span></h2>
+    <div class="body">
+      <div class="kpis">
+        <div class="kpi"><b>18</b><span>produtos de Terapia</span></div>
+        <div class="kpi"><b>76</b><span>versões de software ativas, todas para acompanhar, manter e corrigir</span></div>
+      </div>
+      <p class="lead rv" data-step="1"><strong>«Não conseguimos gerir o que não conhecemos.»</strong> Os dados da base instalada também têm falhas. Um equipamento ligado diz sozinho que versão tem.</p>
+    </div>
+    <p class="src">Fonte: Services Solution Development &amp; Connected Services, Global Services, nov. 2026</p>
+  </section>
+
+  <!-- 13 -->
+  <section class="scene" data-title="35 milhões em field actions">
+    <h2 class="tt">O custo de não estar ligado<span>Field actions de software, Medical, 2019 a 2023</span></h2>
+    <div class="body">
+      <div class="split">
+        <div>
+          <div class="kpis" style="margin-top:0">
+            <div class="kpi"><b>44</b><span>field actions de software</span></div>
+            <div class="kpi"><b>245 000</b><span>equipamentos afetados</span></div>
+          </div>
+          <div class="rv" data-step="1">
+            <div class="bar" aria-label="35 milhões de euros: 24 em viagens, 11 em mão de obra">
+              <div class="t" style="flex-grow:24">24 M€ viagens</div><div class="l" style="flex-grow:11">11 M€</div>
+            </div>
+            <div class="legend"><span><i style="background:var(--blue)"></i>Viagens</span><span><i style="background:var(--navy)"></i>Mão de obra</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <p>Custo total</p>
+          <b>35 M€</b>
+          <p class="rv" data-step="2" style="margin-top:12px">Potencial com serviço remoto: <strong style="color:#fff">24 M€ em viagens</strong>. Com mais eficiência: 11 M€ em mão de obra.</p>
+        </div>
+      </div>
+    </div>
+    <p class="src">Fonte: Services Solution Development &amp; Connected Services, Global Services, nov. 2026</p>
+  </section>
+
+  <!-- 14 -->
+  <section class="scene" data-title="60 dias para corrigir">
+    <h2 class="tt">Regulação<span>Cada vez menos tempo para atualizar</span></h2>
+    <div class="body">
+      <div class="split" style="margin-top:0">
+        <div class="kpi"><b>60 dias</b><span>da descoberta de uma vulnerabilidade alta ou crítica até à correção no terreno</span></div>
+        <ul class="list rv" data-step="1" style="margin:0">
+          <li>Pelo menos uma atualização por ano é esperada</li>
+          <li>Sistemas antigos passam a estar, em parte, abrangidos</li>
+          <li>MDR, Cyber Resilience Act, NIS2 e requisitos FDA em preparação</li>
+        </ul>
+      </div>
+      <p class="lead rv" data-step="2"><strong>Com equipamentos desligados, cada correção é uma viagem.</strong></p>
+    </div>
+    <p class="src">Fonte: Global Services, nov. 2026. Os 60 dias vêm dos requisitos FDA anunciados, ainda a confirmar.</p>
+  </section>
+
+  <!-- 15 -->
+  <section class="scene" data-title="Hoje e amanhã">
+    <h2 class="tt">Manutenção de software ligada<span>De onde partimos e para onde vamos</span></h2>
+    <div class="body">
+      <div class="ramp">
+        <svg viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true">
+          <path class="base" d="M50 70 L150 42 L250 10"/>
+          <path class="hot" data-lit="2" d="M50 70 L150 42"/><path class="hot" data-lit="3" d="M150 42 L250 10"/>
+        </svg>
+        <div class="dots"><i data-lit="1" style="left:16.67%;top:87.5%"></i><i data-lit="2" style="left:50%;top:52.5%"></i><i data-lit="3" style="left:83.33%;top:12.5%"></i></div>
+      </div>
+      <div class="steps3">
+        <div data-lit="1"><p class="k">Hoje</p><b>Manual</b><p>Funciona em todos os equipamentos, mas perde-se muito tempo à espera. Não dá para fazer à distância.</p></div>
+        <div data-lit="2"><p class="k">Com o ServiceConnect Gateway</p><b>Semi-automático</b><p>Já dá para distribuir à distância. E quanto mais gateways e equipamentos ligados, menos trabalho para vocês.</p></div>
+        <div data-lit="3"><p class="k">Amanhã</p><b>Automático</b><p>O menor esforço de suporte e operação. Dá para fazer à distância e em self-service: o próprio equipamento descarrega, instala e sabe voltar atrás. E o cliente tem o controlo total, escolhendo o nível de automação.</p></div>
+      </div>
+    </div>
+    <p class="src">Fonte: Connected Software Maintenance, Today vs. Tomorrow, Global Services, nov. 2026</p>
+  </section>
+
+  <!-- 16 -->
+  <section class="scene" data-title="O que ganham com isso">
+    <h2 class="tt">O que ganham com isso<span>Menos estrada, mais diagnóstico</span></h2>
+    <div class="body">
+      <p class="verbs">Configurar, <span>monitorizar</span>, diagnosticar, <span>apoiar</span> e atualizar.<br><em>Sem pegar no carro.</em></p>
+      <p class="lead">É isto que um equipamento ligado permite. E são estes mesmos dados que, um dia, alimentam o assistente e o briefing de que falámos há pouco.</p>
+      <div class="cta rv" data-step="1">
+        <a class="btn" id="centralLink" href="https://sergio7g-ai.github.io/simulacao-infinity/">Abrir a Central</a>
+        <span class="note" style="margin:0">Parte 2: peguem nos telemóveis.</span>
+      </div>
+    </div>
+    <p class="src">Fonte: Connected Services, Global Services, nov. 2026</p>
+  </section>
+
+</main>
+
+<footer class="foot" id="foot">
+  <div class="ecgbar">
+    <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path class="bg" id="ecgBg"/><path class="fg" id="ecgFg"/></svg>
+    <div class="ticks" id="ticks"></div>
+  </div>
+  <span class="pg" id="count" aria-live="polite">1</span>
+  <svg class="logo" viewBox="0 0 578.42 223.91" role="img" aria-label="Dräger"><use href="#dlogo"/></svg>
+</footer>
+
+
+</div>
+<script>
+{
+
+  // ajustar ao ecrã: em ecrãs largos, desenhar a 1000×560 lógicos (ou mais) e escalar
+  function fit() {
+    const W = innerWidth, H = innerHeight, b = document.body, r = document.documentElement;
+    const on = W >= 820 && W / H >= 1.1;
+    b.classList.toggle('fit', on);
+    if (on) {
+      const s = Math.min(W / 1000, H / 560), dw = W / s, dh = H / s;
+      b.style.setProperty('--s', s); b.style.setProperty('--dw', dw + 'px'); b.style.setProperty('--dh', dh + 'px');
+      r.style.setProperty('--vw', dw / 100 + 'px'); r.style.setProperty('--vh', dh / 100 + 'px');
+    } else { ['--s','--dw','--dh'].forEach(k => b.style.removeProperty(k)); ['--vw','--vh'].forEach(k => r.style.removeProperty(k)); }
+  }
+  addEventListener('resize', fit); fit();
+  const scenes = [...document.querySelectorAll('.scene')];
+  const N = scenes.length;
+  const $ = id => document.getElementById(id);
+
+  if (location.hostname.endsWith('github.io')) $('centralLink').href = 'index.html';
+
+  // capa: nuvem de palavras, como a colagem do modelo
+  const wordsSvg = $('words');
+  const words = ['GAIA','DrägerGPT','Copilot','agentes','RAG','dados','LaLaMo','SAP','ServiceConnect','remoto','diagnóstico','FAQ','fontes','automação','Data Platform','CAIA'];
+  function drawWords() {
+    const W = wordsSvg.clientWidth, H = wordsSvg.clientHeight;
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    let out = `<text class="ia" x="${W*0.04}" y="${H*0.42}" font-size="${Math.min(W*0.26,H*0.5)}">IA</text>`;
+    for (let i = 0; i < 26; i++) {
+      const w = words[i % words.length], s = 14 + rnd() * 30;
+      out += `<text x="${rnd()*W*0.9}" y="${20 + rnd()*H*0.95}" font-size="${s.toFixed(0)}">${w}</text>`;
+    }
+    wordsSvg.innerHTML = out;
+  }
+  const roWords = new ResizeObserver(drawWords); roWords.observe(wordsSvg);
+
+  const path = ['Equipamento','Rede do cliente','ServiceConnect Gateway','Data center seguro','My Dräger'];
+  $('path').innerHTML = path.map((p,i)=>`<span class="chip${i===2?' ai':''}${i===4?' end':''}">${p}</span>`).join('<span class="arr">→</span>');
+
+  const maxStep = s => {
+    let m = 0;
+    s.querySelectorAll('[data-step],[data-go],[data-card],[data-show],[data-lit]').forEach(e => m = Math.max(m, +(e.dataset.step || e.dataset.go || e.dataset.card || e.dataset.show || e.dataset.lit)));
+    return m;
+  };
+  const steps = scenes.map(maxStep);
+  scenes.forEach(s => s.querySelectorAll('[data-step]').forEach(e => e.classList.add('rv')));
+
+  let cur = 0, step = 0;
+  const opened = new Set();
+  const cumulative = new Set(['lanes','today']);
+
+  function render() {
+    const s = scenes[cur];
+    s.querySelectorAll('[data-step]').forEach(e => e.classList.toggle('on', step >= +e.dataset.step));
+    const shows = [...s.querySelectorAll('[data-show]')];
+    if (shows.length) {
+      const top = Math.max(...shows.map(e => +e.dataset.show));
+      const v = Math.min(step, top);
+      shows.forEach(e => { const on = +e.dataset.show === v; e.classList.toggle('off', !on); e.setAttribute('aria-hidden', !on); });
+      s.querySelectorAll('[data-show]:not(.off) .flow').forEach(f => f.replaceWith(f.cloneNode(true)));
+    }
+    s.querySelectorAll('[data-go]').forEach(b => {
+      const g = +b.dataset.go, group = b.closest('.grid3,.routes');
+      if (group) b.classList.toggle('on', cumulative.has(group.id) || group.classList.contains('routes') ? step >= g : step === g);
+      else b.setAttribute('aria-pressed', g === Math.min(step, steps[cur]));
+    });
+    s.querySelectorAll('.grid3[id],.routes,.day,.steps3').forEach(g => g.classList.toggle('some', step > 0));
+    s.querySelectorAll('[data-lit]').forEach(e => e.classList.toggle('lit', step >= +e.dataset.lit));
+    s.querySelectorAll('[data-card]').forEach(c => c.classList.toggle('on', step >= +c.dataset.card || opened.has(+c.dataset.card)));
+
+    scenes.forEach((x,i) => { x.classList.toggle('cur', i === cur); x.classList.toggle('past', i < cur); x.inert = i !== cur; });
+    $('foot').classList.toggle('dark', s.classList.contains('dark'));
+    document.body.style.background = s.classList.contains('dark') ? 'var(--navy)' : '#fff';
+    $('count').textContent = `${cur+1} / ${N}`;
+    drawProgress();
+    history.replaceState(null, '', '#' + (cur+1));
+  }
+  function go(i, st = 0) { cur = Math.max(0, Math.min(N-1, i)); step = st; opened.clear(); render(); }
+  function next() { if (step < steps[cur]) { step++; render(); } else if (cur < N-1) go(cur+1); }
+  function prev() { if (step > 0) { step--; opened.clear(); render(); } else if (cur > 0) go(cur-1, steps[cur-1]); }
+
+  document.addEventListener('click', e => {
+    const g = e.target.closest('[data-go]');
+    if (g && scenes[cur].contains(g)) { step = +g.dataset.go; render(); return; }
+    const c = e.target.closest('[data-card]');
+    if (c && scenes[cur].contains(c)) { opened.add(+c.dataset.card); render(); return; }
+    if (scenes[cur].contains(e.target) && !e.target.closest('button,a')) next();
+  });
+
+  // traçado de ECG: um batimento por cena
+  const W = 1000, seg = W / N, mid = 28;
+  let d = `M0 ${mid}`;
+  for (let i = 0; i < N; i++) {
+    const c = i*seg + seg*0.5;
+    const k = Math.min(1.6, seg / 36); // batimento mais largo, proporcional ao espaço de cada cena
+    d += ` L${c-14*k} ${mid} L${c-9*k} ${mid-4} L${c-6*k} ${mid} L${c-2*k} ${mid+4} L${c} 3 L${c+3*k} ${mid+8} L${c+7*k} ${mid} L${c+13*k} ${mid-5} L${c+20*k} ${mid} L${(i+1)*seg} ${mid}`;
+  }
+  $('ecgBg').setAttribute('d', d); $('ecgFg').setAttribute('d', d);
+  const fg = $('ecgFg'), len = fg.getTotalLength();
+  fg.style.strokeDasharray = len;
+  const ticks = scenes.map((s,i) => {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', `Ir para ${i+1}: ${s.dataset.title}`);
+    b.title = s.dataset.title; b.onclick = () => go(i);
+    $('ticks').appendChild(b); return b;
+  });
+  function drawProgress() {
+    fg.style.strokeDashoffset = len * (1 - Math.min(1, (cur + 0.6) / N));
+    ticks.forEach((t,i) => t.setAttribute('aria-current', i === cur));
+  }
+
+
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const onBtn = e.target.closest('button,a');
+    if (['ArrowRight','PageDown'].includes(e.key) || (e.key === ' ' && !onBtn)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft','PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(N-1);
+  });
+
+  let sx = null, sy = null;
+  $('stage').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  $('stage').addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)*1.5) (dx < 0 ? next : prev)();
+    sx = null;
+  });
+
+  const h = parseInt(location.hash.slice(1), 10);
+  go(h >= 1 && h <= N ? h-1 : 0);
+}
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@
     <button id="sil" aria-pressed="false">Silenciar 2 min</button>
     <button id="clear" hidden>Remover sem ligação</button>
     <button id="demo" aria-pressed="false">Demonstração</button>
+    <button id="kI" title="Tecla I">Parte 1: IA (I)</button>
     <span class="net" id="net">a ligar</span>
   </nav>
   <div class="waiting" id="empty">
@@ -248,12 +249,14 @@
   $('pClose').onclick = () => toggleP(false);
   $('kM').onclick = () => toggleQr(true);
   $('qrClose').onclick = () => toggleQr(false);
+  $('kI').onclick = () => { location.href = 'ia.html'; };
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if (!$('pov').hidden) toggleP(false); toggleQr(); }
     else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); if (!$('acf').hidden) toggleA(false); toggleP(); }
     else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); toggleA(); }
     else if (e.key === 's' || e.key === 'S') { e.preventDefault(); toggleS(); }
+    else if (e.key === 'i' || e.key === 'I') { e.preventDefault(); location.href = 'ia.html'; }
     else if (e.key === 'Escape') { toggleS(false); if (!$('qrov').hidden) toggleQr(false); if (!$('pov').hidden) toggleP(false); }
   });
 

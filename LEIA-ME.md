@@ -62,3 +62,7 @@ A central envia a cada 2 s uma mensagem de supervisão (`sup`) com as camas que 
 Junta `?sala=nome` ao endereço de cada página (ex.: `consola.html?sala=ensaio`, `monitor.html?cama=3&sala=ensaio`) para ensaiar sem mexer na sessão da formação.
 
 Enable ICS: Off tira o monitor da central logo ao guardar. On só tem efeito depois de "Desencaixar e encaixar no M500".
+
+## Parte 1: IA na Dräger (ia.html)
+
+Apresentação de 16 cenas, no layout dos Global Services: IA na Dräger (myAI Days 2026) e porque é que os equipamentos ligados contam. Avança com clique, setas, Espaço ou deslizar; escala para encher o ecrã. A última cena abre a Central; na Central, a tecla I (ou o botão "Parte 1: IA") abre a apresentação.
