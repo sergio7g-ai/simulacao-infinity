@@ -97,10 +97,12 @@
     t.innerHTML = `
       <div class="th"><b>Cama ${pad(b)}</b><span class="pt"></span><span class="ps"></span><span class="am"></span></div>
       <div class="tb">
-        <div class="tw"><div class="cvw"><canvas></canvas></div>
-          <div class="nums"><span class="a">ART ---</span><span class="n">NIBP ---</span><span class="r">RR ---</span></div></div>
-        <div class="tv hr"><i>HR</i><b>---</b></div>
-        <div class="tv sp"><i>SpO₂</i><b>---</b></div>
+        <div class="tw"><canvas></canvas><span class="wl" style="top:2px;color:var(--ecg)">II</span><span class="wl" style="top:33.3%;color:var(--sp)">Pleth</span><span class="wl" style="top:66.6%;color:var(--art)">ART</span></div>
+        <div class="tvals">
+          <div class="tv hr"><i>HR</i><b>---</b></div>
+          <div class="tv sp"><i>SpO₂</i><b>---</b></div>
+          <div class="nums"><span class="a"><i>ART</i><b>---</b></span><span class="n"><i>NIBP</i><b>---</b></span><span class="r"><i>RR</i><b>---</b></span></div>
+        </div>
       </div>
       <div class="ov" hidden></div>`;
     (b <= 6 ? $('colL') : $('colR')).append(t);
@@ -115,7 +117,7 @@
     setTimeout(() => t.classList.remove('new'), 1200);
     if (!t.dataset.sw) {
       t.dataset.sw = '1';
-      S.sweep(t.querySelector('canvas'), [S.ROWS.ecg, S.ROWS.pleth], () => {
+      S.sweep(t.querySelector('canvas'), [S.ROWS.ecg, S.ROWS.pleth, Object.assign({}, S.ROWS.art, { min: 45, max: 135 })], () => {
         const d = data[b];
         return active[b] && d && Date.now() - d.t < STALE && !d.standby ? d : null;
       }, 6);
@@ -264,9 +266,9 @@
       const show = live && !d.standby;
       hr.querySelector('b').textContent = show ? S.fmt(d.hr) : '---';
       sp.querySelector('b').textContent = show ? S.fmt(d.spo2) : '---';
-      t.querySelector('.nums .a').textContent = 'ART ' + (show && d.as !== null ? `${d.as}/${d.ad} (${d.am})` : '---');
-      t.querySelector('.nums .n').textContent = 'NIBP ' + (show ? `${d.sys}/${d.dia}` : '---');
-      t.querySelector('.nums .r').textContent = 'RR ' + (show ? S.fmt(d.rr) : '---');
+      t.querySelector('.nums .a b').textContent = show && d.as !== null ? `${d.as}/${d.ad}` : '---';
+      t.querySelector('.nums .n b').textContent = show ? `${d.sys}/${d.dia}` : '---';
+      t.querySelector('.nums .r b').textContent = show ? S.fmt(d.rr) : '---';
       if (show && alarm && d.par) (d.par === 'hr' ? hr : sp).classList.add('on', alarm.p);
       if (alarm && !paused && RANK[alarm.p] && (!top || RANK[alarm.p] > RANK[top])) top = alarm.p;
     });
