@@ -422,9 +422,9 @@
     lastSupAt = Date.now(); supT = m.t;
   });
   S.on(m => {
-    if (!P || !m || m.k !== 'cmd' || (m.bed !== P.bed && m.bed !== 'all')) return;
+    if (!P || !m || m.k !== 'cmd' || (m.bed !== P.bed && m.bed !== 'all' && !(Array.isArray(m.beds) && m.beds.includes(P.bed)))) return;
     if (m.act === 'scen') { P.setScen(m.scen); pausedUntil = 0; logEv('low', 'Cenário mudado pelo ACP'); tick(); }
-    else if (m.act === 'pause') { pausedUntil = m.on ? Date.now() + 120000 : 0; toast(m.on ? 'Som em pausa (pedido do ACP)' : 'Som retomado (pedido do ACP)'); tick(); }
+    else if (m.act === 'pause') { pausedUntil = m.on ? Date.now() + 120000 : 0; const who = m.from === 'central' ? 'da central' : 'do ACP'; toast(m.on ? `Som em pausa 2 min (pedido ${who})` : `Som retomado (pedido ${who})`); logEv('low', (m.on ? 'Alarmes em pausa, pedido ' : 'Som retomado, pedido ') + who); tick(); }
     else if (m.act === 'standby' && !discharged) { standby = !!m.on; $('kStandby').setAttribute('aria-pressed', String(standby)); logEv('low', standby ? 'Standby (ACP)' : 'Fim de standby (ACP)'); showStby(); tick(); }
     else if (m.act === 'nibp') { measureNibp('ACP'); }
   });

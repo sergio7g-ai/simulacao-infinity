@@ -328,7 +328,14 @@
     $('snd').textContent = soundOn ? 'Som ligado' : 'Som da central';
     render();
   };
-  $('sil').onclick = () => { silUntil = silUntil > Date.now() ? 0 : Date.now() + 120000; render(); };
+  $('sil').onclick = () => {
+    silUntil = silUntil > Date.now() ? 0 : Date.now() + 120000;
+    // Pausa também o som de todos os monitores que a central está a vigiar.
+    const now = Date.now();
+    const beds = Object.keys(active).map(Number).filter(b => data[b] && now - data[b].t < STALE);
+    S.send({ k: 'cmd', act: 'pause', bed: 'central', beds, on: silUntil > now, from: 'central' });
+    render();
+  };
   $('clear').onclick = () => {
     const now = Date.now();
     Object.keys(active).forEach(k => { const d = data[k]; if (!d || now - d.t >= STALE) release(Number(k)); });
