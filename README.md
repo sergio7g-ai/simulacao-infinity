@@ -30,3 +30,7 @@ Sem `config.js` preenchido, funciona em **modo local**: o monitor e a central s�
 - Os sons seguem os padrões da norma IEC 60601-1-8: 10 pulsos para prioridade alta, 3 para média e 2 para baixa. Não são os sons originais da Dräger.
 - Se um monitor deixar de enviar dados durante 5 s, a central mostra "Sem comunicação". Esta é a base para os exercícios de bloqueio de ligações.
 - O ecrã fica ligado através da Wake Lock API, nos browsers que a suportam.
+
+
+## iPhone sem barras do Safari
+No Safari não é possível esconder a barra de endereço por código. Abre o QR, toca em Partilhar > Adicionar ao ecrã principal e abre pelo ícone (ex.: "M540 Cama 3"): a página fica em ecrã inteiro e guarda a cama. O monitor mostra esta dica só no iPhone.

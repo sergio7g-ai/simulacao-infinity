@@ -230,3 +230,15 @@
     audio: { unlock, setAlarm }
   };
 })();
+
+/* iPhone: sugere abrir como app de ecrã principal (sem barras do Safari). */
+(() => {
+  const ios = /iP(hone|od|ad)/.test(navigator.platform) || (navigator.userAgent.includes('Mac') && 'ontouchend' in document);
+  const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  if (standalone) document.documentElement.classList.add('standalone');
+  if (ios && !standalone) document.querySelectorAll('.iostip').forEach(el => { el.hidden = false; });
+  // O nome do ícone leva a cama, para cada telemóvel saber qual é o seu.
+  const cama = new URLSearchParams(location.search).get('cama');
+  const t = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if (t && cama) t.content = t.content + ' Cama ' + cama;
+})();
