@@ -2,7 +2,8 @@
 (() => {
   'use strict';
   const cfg = window.SIM_CONFIG || {};
-  const ROOM = cfg.room || 'drager-sim';
+  // ?sala=nome abre uma sala separada (ensaios e testes sem mexer na sessão da formação).
+  const ROOM = (new URLSearchParams(location.search).get('sala') || '').replace(/[^\w-]/g, '').slice(0, 30) || cfg.room || 'drager-sim';
   const BEDS = 12;
 
   /* ---------- Ligação ---------- */
