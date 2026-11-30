@@ -109,11 +109,17 @@
   // Configuração de rede do monitor (as avarias da consola mexem aqui).
   const NTP_OK = '10.20.0.1';
   let cfg = null, lastSupAt = 0, supT = 0, netState = 'espera';
-  const defCfg = b => ({ unit: 'UCI 1', ip: S.NET + (100 + b), ntp: NTP_OK, off: 0 });
+  const label = b => 'Cama ' + String(b).padStart(2, '0');
+  const defCfg = b => ({ ip: S.NET + (100 + b), mask: '255.255.255.0', gw: S.NET + '1', label: label(b), unit: 'UCI 1', monUnit: 'M540', monId: 'M540-' + String(b).padStart(2, '0'),
+    mode: 'Automatic', ics: true, icsEff: true, offdet: true, remote: false, dupchk: true, ntp: NTP_OK, off: 0 });
+  const ipIn = () => cfg && String(cfg.ip).startsWith(S.NET);
+  // IP de outra cama (10.20.1.101 a 112): conflito de endereço
+  const dupIp = () => { if (!ipIn() || !P) return 0; const h = Number(String(cfg.ip).split('.')[3]); return h >= 101 && h <= 112 && h - 100 !== P.bed ? h - 100 : 0; };
   const saveCfg = () => store.set('sim-cfg-' + P.bed, JSON.stringify(cfg));
   const now2 = () => Date.now() + (cfg ? cfg.off : 0); // relógio do monitor
   // Só conta o desvio da hora simulado (cfg.off): os relógios reais dos telemóveis e do portátil podem diferir uns segundos.
   const supervised = () => Date.now() - lastSupAt < 12000 && Math.abs(cfg ? cfg.off : 0) < 30000;
+  let docking = 0; // a desencaixar/encaixar no M500
   const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } } };
   function showPat() {
     $('pat').textContent = discharged ? '---' : (pname || 'Doente ' + pad(P.bed));
@@ -137,56 +143,106 @@
   }
   $('pat').onclick = e => patForm(e.currentTarget, discharged);
 
-  // Configuração de rede (serviço): onde a sala encontra e corrige as avarias.
+  // System Setup › Service › Network Setup: onde a sala encontra e corrige as avarias.
+  let cfgTab = 1;
+  const onoff = (id, v) => `<select id="${id}"><option value="1"${v ? ' selected' : ''}>On</option><option value="0"${v ? '' : ' selected'}>Off</option></select>`;
   function cfgForm(from) {
-    const gwy = String(cfg.ip).split('.').slice(0, 3).join('.') + '.1';
     const sup = supervised();
-    openSheet('Configuração de rede (serviço)',
-      `<form class="pform" id="cform">
-        <label>Unidade de cuidados<select id="cUnit"><option>UCI 1</option><option>UCI 2</option><option>Bloco</option></select></label>
-        <label>Endereço IP<input id="cIp" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
-        <label>Máscara de sub-rede<input value="255.255.255.0" disabled></label>
-        <label>Gateway predefinido<input value="${gwy}" disabled></label>
-        <label>Servidor de hora (NTP)<input id="cNtp" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
+    const tabs = [1, 2, 3].map(n => `<button type="button" class="ctab" data-tab="${n}" aria-pressed="${cfgTab === n}">Settings ${n}</button>`).join('');
+    let body = '';
+    if (cfgTab === 1) body = `
+        <label>IP address<input id="cIp" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
+        <label>Net mask<input id="cMask" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
+        <label>Default gateway<input id="cGw" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
+        <label>Bed label<input id="cLabel" autocomplete="off" spellcheck="false" maxlength="12"></label>
+        <label>Care unit<select id="cUnit"><option>UCI 1</option><option>UCI 2</option><option>Bloco</option></select></label>
+        <label>Mon. unit<input id="cMon" autocomplete="off" spellcheck="false" maxlength="12"></label>
+        <label>Mon. unit ID<input id="cMonId" autocomplete="off" spellcheck="false" maxlength="12"></label>`;
+    else if (cfgTab === 2) body = `
+        <label>Network mode<select id="cMode"><option>Automatic</option><option>Manual</option></select></label>
+        <label>Enable ICS${onoff('cIcs', cfg.ics)}</label>
+        <p class="chint">Uma alteração de Enable ICS só tem efeito depois de desencaixar e encaixar o M540 no M500.${cfg.ics !== cfg.icsEff ? ' <b class="bad">Pendente: falta novo docking.</b>' : ''}</p>
+        <label>Offline detection${onoff('cOff', cfg.offdet)}</label>
+        <label>Remote control${onoff('cRem', cfg.remote)}</label>`;
+    else body = `
+        <label>Duplicate IP check${onoff('cDup', cfg.dupchk)}</label>
+        <button type="button" class="scen" id="cDupRun" style="justify-content:center">Verificar IP duplicado agora</button>
+        <p class="chint" id="cDupRes"></p>
+        <label>Servidor de hora (NTP)<input id="cNtp" autocomplete="off" spellcheck="false" inputmode="decimal"></label>`;
+    openSheet('System Setup › Service › Network Setup',
+      `<div class="ctabs">${tabs}</div><form class="pform" id="cform">${body}
         <p class="cstat">Hora do monitor: <b>${new Date(now2()).toLocaleTimeString('pt-PT')}</b><br>
-        Supervisão da central: <b class="${sup ? 'ok' : 'bad'}">${sup ? 'monitorizado' : 'sem supervisão'}</b><br>
-        Rede: <b>${netState === 'ok' || netState === 'local' ? 'ligado' : 'sem ligação'}</b></p>
-        <button class="scen" type="submit" style="justify-content:center;font-weight:700">Guardar</button></form>`, from);
-    $('cUnit').value = cfg.unit; $('cIp').value = cfg.ip; $('cNtp').value = cfg.ntp;
-    $('cform').addEventListener('submit', e => {
-      e.preventDefault();
-      cfg.unit = $('cUnit').value;
-      cfg.ip = $('cIp').value.trim();
-      const ntp = $('cNtp').value.trim();
-      if (ntp !== cfg.ntp) {
+        Ligação à central (ICS): <b class="${sup ? 'ok' : 'bad'}">${sup ? 'monitorizado' : 'offline'}</b><br>
+        Rede: <b>${docking ? 'a encaixar…' : ipIn() ? 'ligado' : 'sem ligação'}</b></p>
+        <button class="scen" type="submit" style="justify-content:center;font-weight:700">Guardar</button>
+        <button class="scen" type="button" id="cDock" style="justify-content:center">Desencaixar e encaixar no M500</button></form>`, from);
+    const v = (id, x) => { const e = $(id); if (e) e.value = x; };
+    v('cIp', cfg.ip); v('cMask', cfg.mask); v('cGw', cfg.gw); v('cLabel', cfg.label); v('cUnit', cfg.unit); v('cMon', cfg.monUnit); v('cMonId', cfg.monId);
+    v('cMode', cfg.mode); v('cNtp', cfg.ntp);
+    document.querySelectorAll('.ctab').forEach(t => t.onclick = () => { save(false); cfgTab = Number(t.dataset.tab); cfgForm(from); });
+    if ($('cDupRun')) $('cDupRun').onclick = () => {
+      save(false);
+      const d = dupIp();
+      $('cDupRes').innerHTML = d ? `<b class="bad">Conflito: ${cfg.ip} também está em uso noutro equipamento (MAC 00:1B:A4:3C:0${d % 10}:${String(d).padStart(2, '0')}).</b>` : '<b class="ok">Nenhum conflito encontrado para ' + cfg.ip + '.</b>';
+    };
+    $('cDock').onclick = () => { save(true); closeSheet(); redock(); };
+    function save(log) {
+      const g = id => $(id) ? $(id).value.trim() : null;
+      const set = (k, x) => { if (x !== null) cfg[k] = x; };
+      set('ip', g('cIp')); set('mask', g('cMask')); set('gw', g('cGw')); set('label', g('cLabel')); set('unit', g('cUnit')); set('monUnit', g('cMon')); set('monId', g('cMonId'));
+      set('mode', g('cMode'));
+      if ($('cIcs')) cfg.ics = $('cIcs').value === '1';
+      if ($('cOff')) cfg.offdet = $('cOff').value === '1';
+      if ($('cRem')) cfg.remote = $('cRem').value === '1';
+      if ($('cDup')) cfg.dupchk = $('cDup').value === '1';
+      const ntp = g('cNtp');
+      if (ntp !== null && ntp !== cfg.ntp) {
         cfg.ntp = ntp;
         if (ntp === NTP_OK) { toast('A sincronizar a hora com ' + ntp + '…'); setTimeout(() => { if (cfg.ntp === NTP_OK) { cfg.off = 0; saveCfg(); logEv('low', 'Hora sincronizada (NTP)'); tick(); } }, 2500); }
         else toast('Servidor de hora ' + ntp + ' não responde');
       }
-      saveCfg(); setNet(netState); logEv('low', 'Configuração de rede alterada');
+      saveCfg(); setNet(netState);
+      if (log) logEv('low', 'Network Setup alterado');
+    }
+    $('cform').addEventListener('submit', e => {
+      e.preventDefault(); save(true);
+      if (cfg.ics !== cfg.icsEff) toast('Enable ICS guardado: desencaixa e encaixa o M540 no M500');
       closeSheet(); tick();
     });
+  }
+  // Novo docking no M500: aplica Enable ICS e volta a ligar à rede.
+  function redock() {
+    docking = Date.now(); toast('M540 desencaixado do M500…'); setNet(netState); tick();
+    setTimeout(() => { cfg.icsEff = cfg.ics; docking = 0; saveCfg(); lastSupAt = Date.now(); logEv('low', 'M540 encaixado no M500'); toast('M540 encaixado no M500'); setNet(netState); tick(); }, 3000);
   }
 
   // Avarias enviadas pela consola do formador.
   function applyFaults(f, prev) {
     if (!P) return;
-    const b = P.bed;
+    const b = P.bed, d0 = defCfg(b);
     let marks = {};
     try { marks = JSON.parse(store.get('sim-flt-' + b) || '{}'); } catch (e) { /* vazio */ }
     [1, 2, 3].forEach(n => {
       const cur = f[n] && f[n].bed === b ? f[n].cause : null;
       const key = cur ? cur + '@' + (f[n].at || 0) : null;
       if (cur && marks[n] !== key) {
-        if (n === 1 && cur === 'unit') cfg.unit = 'UCI 2';
-        if (n === 1 && cur === 'ip') cfg.ip = '10.20.2.' + (100 + b);
-        if (n === 2 && cur === 'pid') { pid = ''; store.set('sim-pid-' + b, ''); showPat(); }
-        if (n === 3 && cur === 'hora') { cfg.ntp = '10.20.0.99'; cfg.off = 7 * 60000 + 23000; }
+        if (cur === 'ics') { cfg.ics = false; cfg.icsEff = false; }
+        if (cur === 'unit') cfg.unit = 'UCI 2';
+        if (cur === 'ip') cfg.ip = '10.20.2.' + (100 + b);
+        if (cur === 'pid') { pid = ''; store.set('sim-pid-' + b, ''); showPat(); }
+        if (cur === 'label') cfg.label = 'Cama ' + b;
+        if (cur === 'manual') cfg.mode = 'Manual';
+        if (cur === 'dup') cfg.ip = S.NET + (100 + (b === 1 ? 2 : b - 1));
+        if (cur === 'hora') { cfg.ntp = '10.20.0.99'; cfg.off = 7 * 60000 + 23000; }
         marks[n] = key;
       } else if (!cur && marks[n]) {
         const was = marks[n].split('@')[0];
-        if (n === 1) { cfg.unit = 'UCI 1'; cfg.ip = defCfg(b).ip; }
-        if (n === 3 && was === 'hora') { cfg.ntp = NTP_OK; cfg.off = 0; }
+        if (was === 'ics') { cfg.ics = true; cfg.icsEff = true; }
+        if (was === 'unit') cfg.unit = d0.unit;
+        if (was === 'ip' || was === 'dup') cfg.ip = d0.ip;
+        if (was === 'label') cfg.label = d0.label;
+        if (was === 'manual') cfg.mode = d0.mode;
+        if (was === 'hora') { cfg.ntp = NTP_OK; cfg.off = 0; }
         delete marks[n];
       }
     });
@@ -201,7 +257,7 @@
 
   function setNet(s) {
     netState = s;
-    if (cfg && !String(cfg.ip).startsWith(S.NET)) s = 'erro';
+    if (cfg && (!ipIn() || docking)) s = 'erro';
     const el = $('net');
     el.className = 'net ' + s;
     el.title = { ok: 'Em rede', erro: 'Sem rede', local: 'Modo local', espera: 'A ligar' }[s] || s;
@@ -228,7 +284,7 @@
   });
 
   $('kMenu').onclick = e => openSheet('Menu',
-    '<div class="grid"><button class="scen" id="mPat" style="justify-content:center;font-weight:700">Dados do doente (nome e ID)</button><button class="scen" id="mCfg" style="justify-content:center;font-weight:700">Configuração de rede (serviço)</button></div>', e.currentTarget);
+    '<div class="grid"><button class="scen" id="mPat" style="justify-content:center;font-weight:700">Dados do doente (nome e ID)</button><button class="scen" id="mCfg" style="justify-content:center;font-weight:700">System Setup › Service › Network Setup</button></div>', e.currentTarget);
 
   $('kAlarms').onclick = e => openSheet('Alarms · estado do doente',
     '<div class="grid">' + Object.entries(S.SCEN).map(([k, s]) =>
@@ -341,14 +397,15 @@
     P.step();
     const left = Math.max(0, Math.ceil((pausedUntil - Date.now()) / 1000));
     snap = Object.assign(P.snapshot(left), { standby, discharged, code, view, name: discharged ? '' : pname, pid: discharged ? '' : pid,
-      unit: cfg.unit, ip: cfg.ip, ntpOk: cfg.ntp === NTP_OK && cfg.off === 0, sup: supervised() });
+      unit: cfg.unit, ip: cfg.ip, label: cfg.label, mode: cfg.mode, ics: cfg.icsEff, offdet: cfg.offdet, ntpOk: cfg.ntp === NTP_OK && cfg.off === 0, sup: supervised() });
     // Alarme técnico local: o monitor não recebe a supervisão da central.
-    snap.inop = !standby && !snap.sup ? 'Não monitorizado pela central' : '';
+    // Com Offline detection = Off o aviso fica escondido, mas a ligação continua em falta.
+    snap.inop = !standby && !snap.sup && cfg.offdet ? 'Não monitorizado pela central' : '';
     const a = snap.alarm && !standby ? snap.alarm.t : '';
     if (a && a !== lastAlarmText) logEv(snap.alarm.p, a);
     lastAlarmText = a;
     S.audio.setAlarm(snap.alarm && !left && !standby ? snap.alarm.p : snap.inop && !left ? 'low' : null);
-    if (String(cfg.ip).startsWith(S.NET)) S.send(snap); // fora da sub-rede, ninguém recebe
+    if (ipIn() && !docking) S.send(snap); // fora da sub-rede ou desencaixado, ninguém recebe
     else snap.sup = false;
     render();
   }
@@ -358,7 +415,10 @@
   S.on(m => {
     if (!P || !m || m.k !== 'sup' || !Array.isArray(m.beds) || !m.beds.includes(P.bed)) return;
     if (S.fault(3, P.bed) === 'mcast') return; // o switch não deixa chegar o tráfego da central
-    if (!String(cfg.ip).startsWith(S.NET)) return; // IP fora da sub-rede: a supervisão não chega
+    if (!ipIn() || docking) return; // IP fora da sub-rede ou desencaixado: a supervisão não chega
+    if (cfg.mode === 'Manual') return; // usa os parâmetros IP do Wi-Fi: não recebe o Cockpit/central
+    if (dupIp()) return; // IP duplicado: as respostas vão para o outro equipamento
+    if (!cfg.icsEff) return;
     lastSupAt = Date.now(); supT = m.t;
   });
   S.on(m => {

@@ -31,7 +31,7 @@
     <label>Envio HL7 a cada <select id="iv"><option value="60000">1 min (real)</option><option value="10000">10 s (demonstração)</option></select></label>
     <label class="chk"><input type="checkbox" id="noise" checked> Mostrar tráfego dos monitores</label>
     <span class="wsexp"><button type="button" id="bExp" aria-expanded="false" aria-controls="expPop">Camas exportadas</button>
-      <span class="wspop" id="expPop" hidden><b>Exportar para o software clínico (HL7)</b><span id="expList"></span></span></span>
+      <span class="wspop" id="expPop" hidden><b>HL7 Vital Signs Export · mapeamento</b><small>Ativa · não solicitada · destino 10.20.0.50:2575. Associa cada cama por Care unit + Bed label (têm de ser iguais aos do monitor).</small><span id="expList"></span></span></span>
     <span class="wsstate" id="state">A enviar</span>
   </div>
   <div class="wsfilter">
@@ -86,7 +86,7 @@
 
   function bedOk(b) {
     const d = data[b];
-    return d && Date.now() - d.t < STALE && !d.discharged && !d.standby && S.visible(d) && exp[b] !== false;
+    return d && Date.now() - d.t < STALE && !d.discharged && !d.standby && S.visible(d) && exp[b] !== false && (!d.label || d.label === 'Cama ' + pad(b));
   }
   // Camas exportadas para o software clínico (mapeamento da Gateway)
   const EXP = 'sim-gw-exp';
@@ -96,8 +96,8 @@
   const offList = () => Object.keys(exp).filter(k => exp[k] === false).map(Number);
   function drawExp() {
     $('expList').innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map(b =>
-      `<label><input type="checkbox" data-b="${b}" ${exp[b] !== false ? 'checked' : ''}> Cama ${pad(b)}</label>`).join('');
-    $('bExp').textContent = 'Camas exportadas (' + (12 - offList().length) + '/12)';
+      `<label><input type="checkbox" data-b="${b}" ${exp[b] !== false ? 'checked' : ''}> UCI 1 · Cama ${pad(b)}</label>`).join('');
+    $('bExp').textContent = 'Mapeamento HL7 (' + (12 - offList().length) + '/12)';
   }
   let fltMark = '';
   try { fltMark = localStorage.getItem('sim-gw-flt') || ''; } catch (e) { /* vazio */ }

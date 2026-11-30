@@ -41,34 +41,52 @@
   let gwAt = 0;
 
   // Avarias e causas. "auto" diz como a consola sabe que a sala corrigiu.
+  const NS = 'Menu › System Setup › Service › Network Setup';
+  const lab = b => 'Cama ' + pad(b);
   const FAULTS = {
-    1: { t: 'O monitor não aparece na central', causes: {
-      unit: { l: 'Unidade errada (UCI 2)',
-        see: 'A cama desaparece da central (fica "Sem comunicação" e depois some). O monitor continua a medir e mostra "Não monitorizado pela central". A Gateway continua a ver tráfego dele.',
-        fix: 'No monitor: Menu › Configuração de rede › Unidade de cuidados = UCI 1.',
+    1: { t: 'O M540 não aparece na central (ICS)', causes: {
+      ics: { l: 'Enable ICS = Off',
+        see: 'A cama some da central. O monitor mede normalmente e mostra "Não monitorizado pela central". IP, máscara e unidade estão certos.',
+        fix: NS + ' › Settings 2 › Enable ICS = On, Guardar e depois "Desencaixar e encaixar no M500". Sem novo docking a alteração não tem efeito.',
+        ok: d => d && d.ics === true },
+      unit: { l: 'Care unit errada (UCI 2)',
+        see: 'A cama some da central da UCI 1, mas o monitor continua em rede (a Gateway ainda vê tráfego dele).',
+        fix: NS + ' › Settings 1 › Care unit = UCI 1 (comparar com a Configuração de sistema da central).',
         ok: d => d && d.unit === 'UCI 1' },
       ip: { l: 'IP fora da sub-rede (10.20.2.x)',
-        see: 'A cama some da central, o ícone de rede do monitor fica vermelho e na Gateway deixa de haver tráfego UDP vindo desse IP.',
-        fix: 'No monitor: Menu › Configuração de rede › Endereço IP = 10.20.1.(100 + cama). Máscara 255.255.255.0.',
+        see: 'A cama some da central, o ícone de rede do monitor fica vermelho e a Gateway deixa de ver tráfego desse IP.',
+        fix: NS + ' › Settings 1 › IP address = 10.20.1.(100 + cama), Net mask 255.255.255.0, Default gateway 10.20.1.1.',
         ok: (d, b) => d && d.ip === S.NET + (100 + b) } } },
-    2: { t: 'O monitor não envia dados para o software clínico', causes: {
+    2: { t: 'O M540 não envia dados para o software clínico', causes: {
       pid: { l: 'Doente sem ID (HL7 rejeitado)',
-        see: 'A central mostra tudo normal. No software clínico a cama fica "Sem dados" e a barra de baixo avisa de mensagens rejeitadas. Na Gateway (Wireshark) aparece ACK com MSA|AE e "PID-3 em falta".',
-        fix: 'No monitor: tocar no nome do doente e preencher o ID do doente.',
+        see: 'A central está normal. O software clínico avisa de mensagens rejeitadas e a cama fica sem dados. No Wireshark da Gateway: ACK com MSA|AE "PID-3 em falta".',
+        fix: 'No monitor: tocar no nome do doente e preencher o ID. Confirmar a associação do doente ao leito.',
         ok: d => d && !!d.pid },
-      map: { l: 'Cama não exportada na Gateway',
-        see: 'A central mostra tudo normal. No software clínico a cama deixa de receber dados. Na Gateway não sai nenhum ORU^R01 para esta cama (filtro: hl7).',
-        fix: 'Na Gateway: botão "Camas exportadas" › voltar a marcar a cama.',
+      label: { l: 'Bed label diferente do mapeamento',
+        see: 'A central está normal. A Gateway deixa de gerar ORU^R01 para esta cama (filtro hl7). O monitor tem "Cama 3" em vez de "Cama 03".',
+        fix: NS + ' › Settings 1 › Bed label = Cama 0N, igual ao mapeamento da Gateway (Care unit + Bed label).',
+        ok: (d, b) => d && d.label === lab(b) },
+      map: { l: 'Cama fora do mapeamento HL7 da Gateway',
+        see: 'A central está normal e o monitor está bem configurado. A Gateway não gera ORU^R01 para esta cama.',
+        fix: 'Na Gateway: "Mapeamento HL7" › voltar a marcar a cama (HL7 Vital Signs Export).',
         ok: (d, b) => gwOff !== null && !gwOff.includes(b) } } },
-    3: { t: 'Alarme "Não monitorizado pela central", mas está na central', causes: {
+    3: { t: '"Não monitorizado pela central", mas está na central', causes: {
+      manual: { l: 'Network mode = Manual',
+        see: 'A cama aparece na central, mas o monitor dá o aviso. Em Manual usa os parâmetros IP do Wi-Fi mesmo encaixado e não recebe o Cockpit.',
+        fix: NS + ' › Settings 2 › Network mode = Automatic.',
+        ok: d => d && d.mode === 'Automatic' },
+      dup: { l: 'IP duplicado (IP de outra cama)',
+        see: 'A cama aparece na central, mas as respostas vão para o outro equipamento. Settings 3 › "Verificar IP duplicado agora" mostra o conflito.',
+        fix: NS + ' › Settings 1 › IP address = 10.20.1.(100 + cama). Confirmar com Duplicate IP check.',
+        ok: (d, b) => d && d.ip === S.NET + (100 + b) },
+      mcast: { l: 'Switch bloqueia multicast',
+        see: 'A cama aparece na central e toda a configuração do monitor está certa, mesmo depois de novo docking. O tráfego multicast da central não chega ao monitor.',
+        fix: 'É na rede: pedir à IT para rever VLAN e IGMP snooping/multicast no switch. O formador repõe aqui quando a sala chegar à causa.',
+        ok: null },
       hora: { l: 'Hora dessincronizada (NTP errado)',
-        see: 'A cama aparece normal na central, mas o monitor dá o aviso técnico. A hora no ecrã do monitor está uns 7 minutos à frente da central.',
-        fix: 'No monitor: Menu › Configuração de rede › Servidor de hora (NTP) = 10.20.0.1. A hora acerta em 2 a 3 s.',
-        ok: d => d && d.ntpOk },
-      mcast: { l: 'Rede bloqueia central → monitor',
-        see: 'A cama aparece normal na central, a hora está certa e a configuração do monitor está correta. O monitor envia, mas não recebe a supervisão da central (multicast/IGMP ou firewall num só sentido).',
-        fix: 'É no switch, fora do monitor: pedir à IT para rever IGMP snooping/multicast na VLAN. O formador repõe aqui quando a sala chegar à causa.',
-        ok: null } } }
+        see: 'A cama aparece na central, mas o relógio do monitor está uns 7 min à frente.',
+        fix: NS + ' › Settings 3 › Servidor de hora (NTP) = 10.20.0.1 (ver Configuração de sistema da central).',
+        ok: d => d && d.ntpOk } } }
   };
 
   // Estado atual (sobrevive a um recarregamento da página)
@@ -116,7 +134,10 @@
       if (!S.visible(d)) tags.push('<em class="bad">fora da central</em>');
       if (!d.pid && !d.discharged) tags.push('<em class="warn">sem ID</em>');
       if (d.ntpOk === false) tags.push('<em class="warn">hora errada</em>');
-      if (d.sup === false && !d.standby) tags.push('<em class="bad">sem supervisão</em>');
+      if (d.sup === false && !d.standby) tags.push('<em class="bad">offline</em>');
+      if (d.mode === 'Manual') tags.push('<em class="warn">Manual</em>');
+      if (d.offdet === false) tags.push('<em class="warn">Offline detection Off</em>');
+      if (d.label && d.label !== 'Cama ' + pad(b)) tags.push('<em class="warn">bed label</em>');
       if (gwOff && gwOff.includes(b)) tags.push('<em class="warn">não exportada</em>');
       return `<li><b>Cama ${pad(b)}</b><span>${d.unit || '—'} · ${d.ip || '—'}</span>${tags.join('') || '<em class="ok">ok</em>'}</li>`;
     }).join('') : '<li class="none">À espera dos monitores…</li>';
@@ -141,6 +162,7 @@
         const done = c.ok && c.ok(fresh ? d : (cur.cause === 'map' ? {} : null), cur.bed);
         const mins = Math.floor((Date.now() - cur.at) / 60000);
         if (done) { s = 'done'; txt = 'Resolvida pela sala ✓'; }
+        else if (n === 3 && fresh && d.offdet === false) { s = 'on'; txt = `Aviso escondido (Offline detection Off), não resolvido · Cama ${pad(cur.bed)}`; }
         else { s = 'on'; txt = `Ativa · Cama ${pad(cur.bed)} · há ${mins} min`; }
       }
       el.textContent = txt; card.dataset.s = s;

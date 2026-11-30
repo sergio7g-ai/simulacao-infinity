@@ -39,13 +39,21 @@ No Safari não é possível esconder a barra de endereço por código. Abre o QR
 
 Abre `index.html#formador` (ou `consola.html`) num portátil ou telemóvel do formador. Cada cartão ativa e repõe um erro numa cama escolhida, mostra o que a sala deve ver e como se resolve, e marca "Resolvida pela sala ✓" quando a correção chega.
 
+Causas alinhadas com o troubleshooting do DrägerGPT. No monitor, tudo se corrige em Menu › System Setup › Service › Network Setup (Settings 1, 2 e 3).
+
 | Erro | Causa | Onde se corrige |
 |---|---|---|
-| 1. Monitor não aparece na central | Unidade errada (UCI 2) | Monitor › Menu › Configuração de rede › Unidade |
-| | IP fora da sub-rede (10.20.2.x) | Monitor › Configuração de rede › Endereço IP 10.20.1.(100+cama) |
-| 2. Sem dados no software clínico | Doente sem ID: o software clínico responde ACK AE (PID-3 em falta) | Monitor › nome do doente › ID |
-| | Cama não exportada | Gateway › "Camas exportadas" |
-| 3. "Não monitorizado pela central" estando na central | NTP errado, monitor 7 min adiantado | Monitor › Configuração de rede › NTP 10.20.0.1 |
-| | Rede bloqueia central → monitor (multicast/IGMP) | Só o formador repõe |
+| 1. M540 não aparece na central (ICS) | Enable ICS = Off | Settings 2 › Enable ICS = On, depois "Desencaixar e encaixar no M500" |
+| | Care unit errada (UCI 2) | Settings 1 › Care unit = UCI 1 |
+| | IP fora da sub-rede (10.20.2.x) | Settings 1 › IP address 10.20.1.(100+cama) |
+| 2. Sem dados no software clínico | Doente sem ID: ACK AE (PID-3 em falta) | Monitor › nome do doente › ID |
+| | Bed label "Cama 3" em vez de "Cama 03" | Settings 1 › Bed label |
+| | Cama fora do mapeamento HL7 | Gateway › "Mapeamento HL7" |
+| 3. "Não monitorizado pela central" estando na central | Network mode = Manual | Settings 2 › Automatic |
+| | IP duplicado (IP de outra cama) | Settings 3 › Verificar IP duplicado; Settings 1 › IP |
+| | Switch bloqueia multicast | Só o formador repõe |
+| | NTP errado (+7 min) | Settings 3 › NTP 10.20.0.1 |
+
+Pôr Offline detection = Off esconde o aviso, mas a consola mostra que o erro não está resolvido.
 
 A central envia a cada 2 s uma mensagem de supervisão (`sup`) com as camas que vê e a sua hora; o monitor mostra o aviso técnico se não a recebe ou se a hora dele difere mais de 30 s.

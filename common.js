@@ -234,7 +234,8 @@
   const fault = (n, bed) => { const x = faults.f[n]; return x && (bed === undefined || x.bed === bed) ? x.cause : null; };
   // A Central (e quem depende dela) só vê monitores da UCI 1 e da sub-rede certa.
   const NET = '10.20.1.';
-  const visible = m => !m.ip || (m.unit === 'UCI 1' && String(m.ip).startsWith(NET));
+  // A central (ICS) só vê monitores da UCI 1, na sub-rede certa e com Enable ICS ativo.
+  const visible = m => !m.ip || (m.unit === 'UCI 1' && String(m.ip).startsWith(NET) && m.ics !== false);
 
   window.SIM = {
     BEDS, SCEN, Patient, ROWS, sweep, connect, wake, clock, fmt, patName,
