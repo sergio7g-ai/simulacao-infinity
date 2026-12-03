@@ -686,12 +686,33 @@ kbd{font:inherit;font-size:.9em;padding:1px 7px;border:1px solid #5a77ad}
   const words = ['GAIA','DrägerGPT','Copilot','agentes','RAG','dados','LaLaMo','SAP','ServiceConnect','remoto','diagnóstico','FAQ','fontes','automação','Data Platform','CAIA'];
   function drawWords() {
     const W = wordsSvg.clientWidth, H = wordsSvg.clientHeight;
-    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    let out = `<text class="ia" x="${W*0.04}" y="${H*0.42}" font-size="${Math.min(W*0.26,H*0.5)}">IA</text>`;
-    for (let i = 0; i < 26; i++) {
-      const w = words[i % words.length], s = 14 + rnd() * 30;
-      out += `<text x="${rnd()*W*0.9}" y="${20 + rnd()*H*0.95}" font-size="${s.toFixed(0)}">${w}</text>`;
-    }
+    if (!W || !H) return;
+    // palavras sem sobreposição: cada uma ocupa um retângulo livre, longe do «IA» e da caixa do título
+    let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const fam = getComputedStyle(wordsSvg).fontFamily;
+    const pad = 14, taken = [];
+    const hit = r => taken.some(t => r.x < t.x + t.w + pad && r.x + r.w + pad > t.x && r.y < t.y + t.h + pad && r.y + r.h + pad > t.y);
+    const iaSize = Math.min(W * 0.26, H * 0.5);
+    ctx.font = `600 ${iaSize}px ${fam}`;
+    const iaX = W * 0.04, iaY = H * 0.08 + iaSize * 0.8;
+    taken.push({ x: iaX, y: iaY - iaSize * 0.78, w: ctx.measureText('IA').width, h: iaSize * 0.8 });
+    const box = document.querySelector('.cbox');
+    if (box) taken.push({ x: box.offsetLeft - 10, y: box.offsetTop - 10, w: box.offsetWidth + 20, h: box.offsetHeight + 20 });
+    let out = `<text class="ia" x="${iaX}" y="${iaY}" font-size="${iaSize.toFixed(0)}">IA</text>`;
+    const sizes = [44, 38, 34, 30, 28, 26, 24, 22, 22, 20, 20, 18, 18, 17, 16, 16];
+    words.forEach((w, k) => {
+      const fs = Math.round(sizes[k] * Math.max(0.65, Math.min(1, W / 1000)) + 2);
+      ctx.font = `600 ${fs}px ${fam}`;
+      const tw = ctx.measureText(w).width, th = fs * 0.8;
+      for (let tries = 0; tries < 300; tries++) {
+        const r = { x: 12 + rnd() * (W - tw - 24), y: 12 + rnd() * (H - th - 24), w: tw, h: th };
+        if (r.x < 0 || r.y < 0 || hit(r)) continue;
+        taken.push(r);
+        out += `<text x="${r.x.toFixed(0)}" y="${(r.y + th).toFixed(0)}" font-size="${fs}">${w}</text>`;
+        break;
+      }
+    });
     wordsSvg.innerHTML = out;
   }
   const roWords = new ResizeObserver(drawWords); roWords.observe(wordsSvg);
